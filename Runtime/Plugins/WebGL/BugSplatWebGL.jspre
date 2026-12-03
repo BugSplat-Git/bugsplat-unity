@@ -1,5 +1,5 @@
 (function () {
-  if (typeof Module === 'undefined' || Module['BugSplatWebGL']) {
+  if (typeof Module === 'undefined' || typeof window === 'undefined' || Module['BugSplatWebGL']) {
     return;
   }
 
@@ -90,7 +90,8 @@
   }
 
   // One console hook, one pair of window listeners and one report per page, however many players
-  // the page creates. A failure goes to the player whose wasm is in the stack, else the oldest.
+  // the page creates. A failure goes to the player whose wasm is in the stack, else the oldest
+  // one that has reporting on.
   var page = window['__BugSplatWebGL'];
   if (!page) {
     page = window['__BugSplatWebGL'] = { 'logs': [], 'players': [], 'reported': false };
@@ -100,14 +101,20 @@
       if (!page['players'].length || !isWasmFailure(source, error, text)) {
         return;
       }
-      var owner = page['players'][0];
+      var owner = null;
       for (var i = 0; i < page['players'].length; i++) {
-        if (page['players'][i]['codeUrl'] && text.indexOf(page['players'][i]['codeUrl']) >= 0) {
-          owner = page['players'][i];
+        var candidate = page['players'][i];
+        if (candidate['codeUrl'] && text.indexOf(candidate['codeUrl']) >= 0) {
+          owner = candidate;
           break;
         }
+        if (!owner && candidate['enabled']()) {
+          owner = candidate;
+        }
       }
-      owner['capture'](source, text);
+      if (owner) {
+        owner['capture'](source, text);
+      }
     };
     window.addEventListener('error', function (e) {
       dispatch('error', e.error, e.message);
@@ -219,7 +226,7 @@
     }
   };
 
-  var player = { 'codeUrl': '', 'capture': capture };
+  var player = { 'codeUrl': '', 'capture': capture, 'enabled': function () { return !disabled; } };
   try {
     if (Module['codeUrl']) {
       player['codeUrl'] = new URL(Module['codeUrl'], document.baseURI).href;
