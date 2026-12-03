@@ -225,7 +225,8 @@ namespace BugSplatUnity.Runtime.Client
 				{
 					foreach (var kv in Attributes)
 					{
-						NativeCrashReporter.SetAttribute(kv.Key, settings.Attributes.TryGetValue(kv.Key, out var kept) ? kept : null);
+						if (settings.Attributes.TryGetValue(kv.Key, out var kept)) NativeCrashReporter.SetAttribute(kv.Key, kept);
+						else NativeCrashReporter.RemoveAttribute(kv.Key);
 					}
 				}
 			}

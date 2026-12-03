@@ -94,6 +94,7 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_set_environment([MarshalAs(UnmanagedType.LPUTF8Str)] string v);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern IntPtr bugsplat_get_environment();
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_set_attribute([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_remove_attribute([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_attachment([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_remove_attachment([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_set_quiet_mode(int enabled);

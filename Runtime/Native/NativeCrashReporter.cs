@@ -223,11 +223,16 @@ namespace BugSplatUnity.Runtime.Native
 #endif
 		}
 
-		/// <summary>value == null removes the attribute.</summary>
 		public static void SetAttribute(string name, string value)
 		{
 			if (!IsInitialized || string.IsNullOrEmpty(name)) return;
-			Guard(() => BugSplatNative.bugsplat_set_attribute(name, value));
+			Guard(() => BugSplatNative.bugsplat_set_attribute(name, value ?? string.Empty));
+		}
+
+		public static void RemoveAttribute(string name)
+		{
+			if (!IsInitialized || string.IsNullOrEmpty(name)) return;
+			Guard(() => BugSplatNative.bugsplat_remove_attribute(name));
 		}
 
 		public static bool AddAttachment(string path)
