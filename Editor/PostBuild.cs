@@ -112,7 +112,10 @@ namespace BugSplatUnity.Editor
 				return;
 
 			if (options.FailBuildOnSymbolUploadError)
+			{
+				WebGLBuild.Restore();
 				throw new BuildFailedException(failure);
+			}
 
 			Debug.LogError(failure);
 		}
