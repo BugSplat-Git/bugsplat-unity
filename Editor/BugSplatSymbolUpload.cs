@@ -3,7 +3,7 @@ using BugSplatUnity.Runtime.Client;
 namespace BugSplatUnity.Editor
 {
 	/// <summary>
-	/// Uploads symbol files with the same symbol-upload tool, credentials, and database, application
+	/// Uploads symbol files with the same BugSplat CLI (`bugsplat symbols upload`), credentials, and database, application
 	/// and version as the package's own build step. For add-ons and build scripts that produce
 	/// symbols the build step doesn't know about, such as the BugSplat Xbox add-on.
 	/// </summary>

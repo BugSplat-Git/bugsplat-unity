@@ -40,32 +40,25 @@ namespace BugSplatUnity.Editor
 		const string LogoFileName = "bugsplat-logo.png";
 
 		internal static string GetSymUploaderName() =>
-			Application.platform switch
+			GetCliTarget(Application.platform, RuntimeInformation.OSArchitecture);
+
+		// Windows on Arm runs the x64 build, the only Windows one the CLI releases.
+		internal static string GetCliTarget(RuntimePlatform platform, Architecture architecture) =>
+			platform switch
 			{
 				RuntimePlatform.WindowsEditor => SymbolUploadRelease.Windows,
-				RuntimePlatform.OSXEditor => RuntimeInformation.OSArchitecture == Architecture.X64
+				RuntimePlatform.OSXEditor => architecture == Architecture.X64
 					? SymbolUploadRelease.MacOSIntel
 					: SymbolUploadRelease.MacOS,
-				RuntimePlatform.LinuxEditor => SymbolUploadRelease.Linux,
-				_ => throw new InvalidOperationException($"BugSplat. Failed to obtain symbol uploader for {Application.platform}")
+				RuntimePlatform.LinuxEditor => architecture == Architecture.Arm64
+					? SymbolUploadRelease.LinuxArm64
+					: SymbolUploadRelease.Linux,
+				_ => throw new InvalidOperationException($"BugSplat. Failed to obtain the BugSplat CLI for {platform}")
 			};
 
-		internal static string GetSymUploaderPath()
-		{
-			var uploaderName = GetSymUploaderName();
-			var packageInfo = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildPostprocessors).Assembly);
-			var packageRoot = packageInfo?.resolvedPath ?? Path.GetFullPath(Path.Combine("Packages", "com.bugsplat.sdk"));
-			var packagePath = Path.Combine(packageRoot, "Editor", uploaderName);
-
-			// Registry and git installs resolve under Library/PackageCache, which Unity owns and may
-			// re-extract, so anything we have to download has to land outside the package. A copy in the
-			// package is only used if it is the pinned release: 4.x downloaded uploaders there, so
-			// local and embedded installs can still hold an older, unverified one.
-			return SymbolUploadRelease.IsVerified(packagePath, uploaderName) ? packagePath : GetSymUploaderDownloadPath();
-		}
-
-		static string GetSymUploaderDownloadPath() =>
-			Path.GetFullPath(Path.Combine("Temp", $"symbol-upload-{SymbolUploadRelease.Version}", GetSymUploaderName()));
+		// Registry and git installs resolve under Library/PackageCache, which Unity owns and may
+		// re-extract, so the CLI is downloaded to the project's Temp folder instead.
+		static string SymUploaderCacheRoot => Path.GetFullPath("Temp");
 
 		/// <summary>
 		/// Upload Asset/Plugin symbol files to BugSplat. 
@@ -455,7 +448,7 @@ namespace BugSplatUnity.Editor
 
 		private static void UploadLineNumberMappingsFrom(string directory, string fileName, BugSplatOptions options)
 		{
-			// Never --dumpSyms: that's for Android .so files, and symbol-upload drops a file it can't dump.
+			// Never --dump-syms: that's for Android .so files, and the CLI can't dump a JSON file.
 			UploadSymbols(directory, fileName, options, false, uploadExitCode =>
 			{
 				if (uploadExitCode != 0)
@@ -679,64 +672,7 @@ namespace BugSplatUnity.Editor
 			const string shellPath = "/bin/sh";
 			const int index = 999;
 			const string name = "Upload dSYM files to BugSplat";
-			var shellScript =
-				$"BUGSPLAT_CREDENTIALS=\"$HOME/{credentialsRelativePath}\"\n" +
-				$"if [ -f \"$BUGSPLAT_CREDENTIALS\" ]; then\n" +
-				$"    ENV_CLIENT_ID=\"$SYMBOL_UPLOAD_CLIENT_ID\"\n" +
-				$"    ENV_CLIENT_SECRET=\"$SYMBOL_UPLOAD_CLIENT_SECRET\"\n" +
-				$"    . \"$BUGSPLAT_CREDENTIALS\"\n" +
-				$"    if [ -n \"$ENV_CLIENT_ID\" ]; then SYMBOL_UPLOAD_CLIENT_ID=\"$ENV_CLIENT_ID\"; fi\n" +
-				$"    if [ -n \"$ENV_CLIENT_SECRET\" ]; then SYMBOL_UPLOAD_CLIENT_SECRET=\"$ENV_CLIENT_SECRET\"; fi\n" +
-				$"fi\n" +
-				$"if [ -z \"$SYMBOL_UPLOAD_CLIENT_ID\" ] || [ -z \"$SYMBOL_UPLOAD_CLIENT_SECRET\" ]; then\n" +
-				$"    echo \"warning: BugSplat symbol upload credentials not found. Set SYMBOL_UPLOAD_CLIENT_ID and SYMBOL_UPLOAD_CLIENT_SECRET, or run Tools > BugSplat > Symbol Upload > Set Credentials in Unity. Skipping dSYM upload.\"\n" +
-				$"    exit 0\n" +
-				$"fi\n" +
-				$"export SYMBOL_UPLOAD_CLIENT_ID SYMBOL_UPLOAD_CLIENT_SECRET\n\n" +
-				$"if [ \"$(uname -m)\" = \"x86_64\" ]; then\n" +
-				$"    VARIANT=\"{SymbolUploadRelease.MacOSIntel}\"\n" +
-				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOSIntel)}\"\n" +
-				$"else\n" +
-				$"    VARIANT=\"{SymbolUploadRelease.MacOS}\"\n" +
-				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOS)}\"\n" +
-				$"fi\n" +
-				$"SYMBOL_UPLOAD=\"${{TMPDIR}}/{SymbolUploadRelease.Version}-$VARIANT\"\n" +
-				$"sha256_of() {{ shasum -a 256 \"$1\" | cut -d ' ' -f 1; }}\n" +
-				$"if [ ! -f \"$SYMBOL_UPLOAD\" ] || [ \"$(sha256_of \"$SYMBOL_UPLOAD\")\" != \"$EXPECTED_SHA256\" ]; then\n" +
-				$"    echo \"Downloading $VARIANT {SymbolUploadRelease.Version}...\"\n" +
-				$"    DOWNLOAD=\"$(mktemp \"$SYMBOL_UPLOAD.XXXXXX\")\" || {{ echo \"warning: Could not create a temporary file for $VARIANT. Skipping dSYM upload.\"; exit 0; }}\n" +
-				$"    if ! curl -sfL -o \"$DOWNLOAD\" \"{SymbolUploadRelease.GetDownloadUrl("$VARIANT")}\"; then\n" +
-				$"        rm -f \"$DOWNLOAD\"\n" +
-				$"        echo \"warning: Could not download $VARIANT. Skipping dSYM upload.\"\n" +
-				$"        exit 0\n" +
-				$"    fi\n" +
-				$"    if [ \"$(sha256_of \"$DOWNLOAD\")\" != \"$EXPECTED_SHA256\" ]; then\n" +
-				$"        rm -f \"$DOWNLOAD\"\n" +
-				$"        echo \"error: $VARIANT failed its integrity check and was deleted without running. Expected SHA-256 $EXPECTED_SHA256.\"\n" +
-				$"        exit 1\n" +
-				$"    fi\n" +
-				$"    if ! chmod +x \"$DOWNLOAD\" || ! mv -f \"$DOWNLOAD\" \"$SYMBOL_UPLOAD\"; then\n" +
-				$"        rm -f \"$DOWNLOAD\"\n" +
-				$"        echo \"warning: Could not install $VARIANT at $SYMBOL_UPLOAD. Skipping dSYM upload.\"\n" +
-				$"        exit 0\n" +
-				$"    fi\n" +
-				$"fi\n\n" +
-				$"\"$SYMBOL_UPLOAD\" \\\n" +
-				$"    --database \"{options.Database}\" \\\n" +
-				$"    --application \"{application}\" \\\n" +
-				$"    --version \"{version}\" \\\n" +
-				$"    --files \"**/*.dSYM\" \\\n" +
-				$"    --directory \"${{BUILT_PRODUCTS_DIR}}\"\n\n" +
-				$"# Upload IL2CPP's LineNumberMappings.json, copied here as {IosLineNumberMappingsName}, for C# symbolication.\n" +
-				$"MAPPINGS=\"${{PROJECT_DIR}}/{IosLineNumberMappingsName}\"\n" +
-				$"if [ -f \"$MAPPINGS\" ]; then\n" +
-				$"    \"$SYMBOL_UPLOAD\" \\\n" +
-				$"        --database \"{options.Database}\" \\\n" +
-				$"        --application \"{application}\" \\\n" +
-				$"        --version \"{version}\" \\\n" +
-				$"        --files \"{IosLineNumberMappingsName}\" \\\n" +
-				$"        --directory \"${{PROJECT_DIR}}\"\n" +
-				$"fi";
+			var shellScript = GetIosUploadScript(options.Database, application, version, credentialsRelativePath);
 
 			// GetShellScriptBuildPhaseForTarget doesn't find a phase this method wrote in an earlier export -
 			// once the project has been saved and read back, its script no longer compares equal - and
@@ -771,6 +707,80 @@ namespace BugSplatUnity.Editor
 		}
 
 #endif
+
+		/// <summary>
+		/// The Xcode build phase that uploads an iOS build's dSYMs and line number mappings. It runs on
+		/// the Mac that builds the Xcode project, so it downloads and verifies the BugSplat CLI itself.
+		/// </summary>
+		internal static string GetIosUploadScript(string database, string application, string version, string credentialsRelativePath)
+		{
+			const string archive = "bugsplat-cli-$TARGET.tar.gz";
+			return
+				$"BUGSPLAT_CREDENTIALS=\"$HOME/{credentialsRelativePath}\"\n" +
+				$"if [ -f \"$BUGSPLAT_CREDENTIALS\" ]; then\n" +
+				$"    ENV_CLIENT_ID=\"$SYMBOL_UPLOAD_CLIENT_ID\"\n" +
+				$"    ENV_CLIENT_SECRET=\"$SYMBOL_UPLOAD_CLIENT_SECRET\"\n" +
+				$"    . \"$BUGSPLAT_CREDENTIALS\"\n" +
+				$"    if [ -n \"$ENV_CLIENT_ID\" ]; then SYMBOL_UPLOAD_CLIENT_ID=\"$ENV_CLIENT_ID\"; fi\n" +
+				$"    if [ -n \"$ENV_CLIENT_SECRET\" ]; then SYMBOL_UPLOAD_CLIENT_SECRET=\"$ENV_CLIENT_SECRET\"; fi\n" +
+				$"fi\n" +
+				$"if [ -z \"$SYMBOL_UPLOAD_CLIENT_ID\" ] || [ -z \"$SYMBOL_UPLOAD_CLIENT_SECRET\" ]; then\n" +
+				$"    echo \"warning: BugSplat symbol upload credentials not found. Set SYMBOL_UPLOAD_CLIENT_ID and SYMBOL_UPLOAD_CLIENT_SECRET, or run Tools > BugSplat > Symbol Upload > Set Credentials in Unity. Skipping dSYM upload.\"\n" +
+				$"    exit 0\n" +
+				$"fi\n" +
+				$"# The CLI reads these before SYMBOL_UPLOAD_*, so an unrelated pair in the environment can't win.\n" +
+				$"{SymbolUploadRelease.ClientIdEnvironmentVariable}=\"$SYMBOL_UPLOAD_CLIENT_ID\"\n" +
+				$"{SymbolUploadRelease.ClientSecretEnvironmentVariable}=\"$SYMBOL_UPLOAD_CLIENT_SECRET\"\n" +
+				$"export {SymbolUploadRelease.ClientIdEnvironmentVariable} {SymbolUploadRelease.ClientSecretEnvironmentVariable}\n\n" +
+				$"if [ \"$(uname -m)\" = \"x86_64\" ]; then\n" +
+				$"    TARGET=\"{SymbolUploadRelease.MacOSIntel}\"\n" +
+				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOSIntel)}\"\n" +
+				$"else\n" +
+				$"    TARGET=\"{SymbolUploadRelease.MacOS}\"\n" +
+				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOS)}\"\n" +
+				$"fi\n" +
+				// The install folder appears, by a rename, only after its archive passed the hash check.
+				$"BUGSPLAT_CLI_DIR=\"${{TMPDIR:-/tmp}}/bugsplat-cli-{SymbolUploadRelease.Version}-$TARGET\"\n" +
+				$"BUGSPLAT_CLI=\"$BUGSPLAT_CLI_DIR/bugsplat-cli-$TARGET/bugsplat\"\n" +
+				$"if [ ! -x \"$BUGSPLAT_CLI\" ]; then\n" +
+				$"    echo \"Downloading {archive} {SymbolUploadRelease.Version}...\"\n" +
+				$"    WORK=\"$(mktemp -d \"$BUGSPLAT_CLI_DIR.XXXXXX\")\" || {{ echo \"warning: Could not create a temporary folder for the BugSplat CLI. Skipping dSYM upload.\"; exit 0; }}\n" +
+				$"    if ! curl -sfL -o \"$WORK/{archive}\" \"{SymbolUploadRelease.ReleaseUrl}/{archive}\"; then\n" +
+				$"        rm -rf \"$WORK\"\n" +
+				$"        echo \"warning: Could not download {archive}. Skipping dSYM upload.\"\n" +
+				$"        exit 0\n" +
+				$"    fi\n" +
+				$"    if [ \"$(shasum -a 256 \"$WORK/{archive}\" | cut -d ' ' -f 1)\" != \"$EXPECTED_SHA256\" ]; then\n" +
+				$"        rm -rf \"$WORK\"\n" +
+				$"        echo \"error: {archive} failed its integrity check and was deleted without being extracted. Expected SHA-256 $EXPECTED_SHA256.\"\n" +
+				$"        exit 1\n" +
+				$"    fi\n" +
+				$"    if ! tar -xzf \"$WORK/{archive}\" -C \"$WORK\" \"bugsplat-cli-$TARGET/bugsplat\" \\\n" +
+				$"        || ! chmod +x \"$WORK/bugsplat-cli-$TARGET/bugsplat\" \\\n" +
+				$"        || ! rm -f \"$WORK/{archive}\" \\\n" +
+				$"        || ! {{ rm -rf \"$BUGSPLAT_CLI_DIR\" && mv \"$WORK\" \"$BUGSPLAT_CLI_DIR\"; }}; then\n" +
+				$"        rm -rf \"$WORK\"\n" +
+				$"        echo \"warning: Could not install the BugSplat CLI at $BUGSPLAT_CLI_DIR. Skipping dSYM upload.\"\n" +
+				$"        exit 0\n" +
+				$"    fi\n" +
+				$"fi\n\n" +
+				$"\"$BUGSPLAT_CLI\" symbols upload \\\n" +
+				$"    --database \"{database}\" \\\n" +
+				$"    --application \"{application}\" \\\n" +
+				$"    --version \"{version}\" \\\n" +
+				$"    --files \"**/*.dSYM\" \\\n" +
+				$"    --directory \"${{BUILT_PRODUCTS_DIR}}\"\n\n" +
+				$"# Upload IL2CPP's LineNumberMappings.json, copied here as {IosLineNumberMappingsName}, for C# symbolication.\n" +
+				$"MAPPINGS=\"${{PROJECT_DIR}}/{IosLineNumberMappingsName}\"\n" +
+				$"if [ -f \"$MAPPINGS\" ]; then\n" +
+				$"    \"$BUGSPLAT_CLI\" symbols upload \\\n" +
+				$"        --database \"{database}\" \\\n" +
+				$"        --application \"{application}\" \\\n" +
+				$"        --version \"{version}\" \\\n" +
+				$"        --files \"{IosLineNumberMappingsName}\" \\\n" +
+				$"        --directory \"${{PROJECT_DIR}}\"\n" +
+				$"fi";
+		}
 
 		// Drops the object ID that starts each object declaration, so two phases compare by content alone.
 		// Hex anywhere else, such as a version in the script, still counts.
@@ -993,12 +1003,14 @@ namespace BugSplatUnity.Editor
 			}
 
 			var timeout = GetSymbolUploadTimeout(options.SymbolUploadTimeoutMinutes);
-			var symbolUploadPath = GetSymUploaderPath();
-			if (!SymbolUploadRelease.IsVerified(symbolUploadPath, GetSymUploaderName())
-				&& !DownloadSymbolUpload(symbolUploadPath, timeout))
-			{
+			var symbolUploadPath = SymbolUploadRelease.Install(
+				GetSymUploaderName(),
+				SymUploaderCacheRoot,
+				timeout,
+				message => Debug.Log(message),
+				message => Debug.LogError(message));
+			if (symbolUploadPath == null)
 				return -1;
-			}
 
 			var version = string.IsNullOrEmpty(options.Version) ? Application.version : options.Version;
 			var application = string.IsNullOrEmpty(options.Application) ? Application.productName : options.Application;
@@ -1006,17 +1018,12 @@ namespace BugSplatUnity.Editor
 			var symUploadProcessInfo = new ProcessStartInfo
 			{
 				FileName = symbolUploadPath,
-				Arguments = $"--database {options.Database} --application \"{application}\" " +
-					$"--version \"{version}\" --files \"{globPattern}\" --directory \"{artifactsDirPath}\""
+				Arguments = SymbolUploadRelease.GetUploadArguments(options.Database, application, version, globPattern, artifactsDirPath, dumpSyms)
 			};
 
-			symUploadProcessInfo.EnvironmentVariables["SYMBOL_UPLOAD_CLIENT_ID"] = clientId;
-			symUploadProcessInfo.EnvironmentVariables["SYMBOL_UPLOAD_CLIENT_SECRET"] = clientSecret;
-
-			if (dumpSyms)
-			{
-				symUploadProcessInfo.Arguments += " --dumpSyms";
-			}
+			// In the environment rather than on the command line, where other processes can read them.
+			symUploadProcessInfo.EnvironmentVariables[SymbolUploadRelease.ClientIdEnvironmentVariable] = clientId;
+			symUploadProcessInfo.EnvironmentVariables[SymbolUploadRelease.ClientSecretEnvironmentVariable] = clientSecret;
 
 			var bounded = timeout > TimeSpan.Zero;
 			var limit = bounded ? $" (stops after {ProcessRunner.FormatDuration(timeout)})" : string.Empty;
@@ -1084,93 +1091,12 @@ namespace BugSplatUnity.Editor
 
 			if (result.ExitCode != 0)
 			{
-				Debug.LogError($"BugSplat: symbol-upload exited with code {result.ExitCode} uploading {globPattern} from {artifactsDirPath}. Output:\n{result.Output}");
+				Debug.LogError($"BugSplat: bugsplat symbols upload exited with code {result.ExitCode} uploading {globPattern} from {artifactsDirPath}. Output:\n{result.Output}");
 				return result.ExitCode;
 			}
 
 			Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "{0}", result.Output);
 			return 0;
-		}
-
-		private static bool DownloadSymbolUpload(string destinationPath, TimeSpan timeout)
-		{
-			var variant = Path.GetFileName(destinationPath);
-			var fileUrl = SymbolUploadRelease.GetDownloadUrl(variant);
-			var partialPath = destinationPath + ".download";
-
-			try
-			{
-				Directory.CreateDirectory(Path.GetDirectoryName(destinationPath));
-
-				using (var client = new WebClient())
-				{
-					Debug.Log($"BugSplat. Downloading {variant} {SymbolUploadRelease.Version} to {destinationPath}");
-
-					// DownloadFile has no overall deadline, so run it off this thread and abort it at the upload timeout.
-					var download = Task.Run(() => client.DownloadFile(fileUrl, partialPath));
-					if (Task.WaitAny(new Task[] { download }, timeout) < 0)
-					{
-						client.CancelAsync();
-						download.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-						Debug.LogError($"BugSplat. Downloading {variant} from {fileUrl} did not finish within {ProcessRunner.FormatDuration(timeout)} and was stopped. Skipping symbol upload.");
-						return false;
-					}
-					download.GetAwaiter().GetResult();
-				}
-
-				var actualSha256 = SymbolUploadRelease.ComputeSha256(partialPath);
-				var expectedSha256 = SymbolUploadRelease.GetSha256(variant);
-				if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
-				{
-					File.Delete(partialPath);
-					Debug.LogError(
-						$"BugSplat. {variant} from {fileUrl} failed its integrity check and was deleted without running. " +
-						$"Expected SHA-256 {expectedSha256}, got {actualSha256}. Skipping symbol upload.");
-					return false;
-				}
-
-				if (File.Exists(destinationPath))
-					File.Delete(destinationPath);
-				File.Move(partialPath, destinationPath);
-
-				Debug.Log($"BugSplat. {variant} downloaded and verified at {destinationPath}");
-			}
-			catch (WebException ex)
-			{
-				Debug.LogError($"BugSplat. Failed to download file from {fileUrl}. Error: {ex.Message}");
-				return false;
-			}
-			catch (Exception ex)
-			{
-				Debug.LogError($"BugSplat. Unexpected error during file download. Error: {ex}");
-				return false;
-			}
-
-			if (Application.platform == RuntimePlatform.WindowsEditor)
-			{
-				return true;
-			}
-
-			try
-			{
-				var absolutePath = Path.GetFullPath(destinationPath);
-
-				var chmod = ProcessRunner.Run(new ProcessStartInfo("chmod", $"+x \"{absolutePath}\""), TimeSpan.FromSeconds(30));
-				if (!chmod.Succeeded)
-				{
-					Debug.LogError($"BugSplat. Failed to make {destinationPath} executable{(chmod.TimedOut ? " (chmod timed out)" : "")}. Output: {chmod.Output}");
-					return false;
-				}
-
-				Debug.Log($"BugSplat. Successfully made {destinationPath} executable.");
-			}
-			catch (Exception ex)
-			{
-				Debug.LogError($"BugSplat. Error setting executable permission for {destinationPath}. Error: {ex}");
-				return false;
-			}
-
-			return true;
 		}
 	}
 }

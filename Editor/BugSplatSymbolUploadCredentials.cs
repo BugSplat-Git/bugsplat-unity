@@ -9,12 +9,13 @@ namespace BugSplatUnity.Editor
 	///
 	/// They are never stored in the project: an asset carrying them ends up in version control and in
 	/// shipped player builds, which is what this replaces. Instead they live in the user's home
-	/// directory, one file per BugSplat database, in the shell format the symbol-upload CLI already
-	/// understands so the generated Xcode build phase can source the same file directly.
+	/// directory, one file per BugSplat database, in shell format so the generated Xcode build phase can
+	/// source the same file directly.
 	/// </summary>
 	public static class BugSplatSymbolUploadCredentials
 	{
-		// The names the symbol-upload CLI reads, so nothing has to be remapped on the way down.
+		// The names symbol-upload read. The BugSplat CLI reads them too, after its own BUGSPLAT_CLIENT_ID/SECRET,
+		// which the package sets from these when it runs the upload.
 		public const string ClientIdEnvironmentVariable = "SYMBOL_UPLOAD_CLIENT_ID";
 		public const string ClientSecretEnvironmentVariable = "SYMBOL_UPLOAD_CLIENT_SECRET";
 
