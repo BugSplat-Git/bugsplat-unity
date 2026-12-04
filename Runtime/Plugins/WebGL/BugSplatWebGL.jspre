@@ -153,8 +153,18 @@
     if (typeof performance !== 'undefined' && performance.memory) {
       details.jsHeapUsedBytes = String(performance.memory.usedJSHeapSize);
     }
-    pending = { callstack: text, details: details, log: page['logs'].join('\n') };
+    pending = { callstack: text + moduleLine(), details: details, log: page['logs'].join('\n') };
     flush();
+  }
+
+  // No browser prints a wasm module's build id, so the one the build step baked into the loader
+  // goes below the stack; BugSplat fetches the symbol files uploaded under it.
+  function moduleLine() {
+    var buildId = Module['bugsplatWasmBuildId'];
+    if (typeof buildId !== 'string' || !/^([0-9a-f]{2}){1,32}$/i.test(buildId)) {
+      return '';
+    }
+    return '\n[module] ' + (player['codeUrl'] || 'wasm') + ' build-id ' + buildId;
   }
 
   function currentConfig() {

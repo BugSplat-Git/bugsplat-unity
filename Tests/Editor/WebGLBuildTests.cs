@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using BugSplatUnity.Editor;
@@ -51,7 +53,7 @@ namespace BugSplatUnity.EditorTests
 			var applied = WebGLBuild.WithLineInfo(original);
 
 			Assert.AreEqual(WebGLDebugSymbolMode.External, applied.DebugSymbolMode);
-			Assert.AreEqual("-sTOTAL_STACK=1048576 -gsource-map", applied.EmscriptenArgs);
+			Assert.AreEqual("-sTOTAL_STACK=1048576 -gsource-map -Wl,--build-id=sha1", applied.EmscriptenArgs);
 			Assert.AreEqual("--some-arg --compiler-flags=-g --emit-source-mapping", applied.Il2CppArgs);
 			Assert.AreEqual("--verbose --link-symbols", applied.LinkerArgs);
 			Assert.AreEqual(WebGLDebugSymbolMode.Off, original.DebugSymbolMode, "the original must not change");
@@ -63,6 +65,15 @@ namespace BugSplatUnity.EditorTests
 		public void WithLineInfo_ShouldOnlyTurnDebugSymbolsOnWhenTheyAreOff(WebGLDebugSymbolMode original, WebGLDebugSymbolMode expected)
 		{
 			Assert.AreEqual(expected, WebGLBuild.WithLineInfo(new WebGLBuildSettings { DebugSymbolMode = original }).DebugSymbolMode);
+		}
+
+		[TestCase("", "-Wl,--build-id=sha1")]
+		[TestCase("-O2", "-O2 -Wl,--build-id=sha1")]
+		[TestCase("-Wl,--build-id", "-Wl,--build-id")]
+		[TestCase("-O2 -Wl,--build-id=uuid", "-O2 -Wl,--build-id=uuid")]
+		public void WithBuildId_ShouldKeepABuildIdTheProjectAlreadyAsksFor(string args, string expected)
+		{
+			Assert.AreEqual(expected, WebGLBuild.WithBuildId(args));
 		}
 
 		[Test]
@@ -94,7 +105,7 @@ namespace BugSplatUnity.EditorTests
 				Assert.IsTrue(original.Matches(custom));
 				Assert.AreSame(original, WebGLBuild.Original);
 				Assert.AreEqual(WebGLDebugSymbolMode.External, applied.DebugSymbolMode);
-				Assert.AreEqual("-sBUGSPLAT_TEST=1 -gsource-map", applied.EmscriptenArgs);
+				Assert.AreEqual("-sBUGSPLAT_TEST=1 -gsource-map -Wl,--build-id=sha1", applied.EmscriptenArgs);
 				Assert.AreEqual("--bugsplat-test --compiler-flags=-g --emit-source-mapping", applied.Il2CppArgs);
 				Assert.AreEqual("--link-symbols", Environment.GetEnvironmentVariable(WebGLBuild.LinkerArgsEnvironmentVariable));
 
@@ -142,6 +153,44 @@ namespace BugSplatUnity.EditorTests
 			foreach (var section in sections)
 				bytes.AddRange(section);
 			return bytes.ToArray();
+		}
+
+		static byte[] BuildIdSection(params byte[] id)
+		{
+			var content = new List<byte> { 8 };
+			content.AddRange(Encoding.UTF8.GetBytes("build_id"));
+			content.Add((byte)id.Length);
+			content.AddRange(id);
+			return Section(0, content.ToArray());
+		}
+
+		static string BuildIdOf(byte[] wasm) => WebGLBuild.ReadBuildId(new MemoryStream(wasm));
+
+		[Test]
+		public void ReadBuildId_ShouldReturnTheSectionAsLowercaseHex()
+		{
+			var type = Section(1, new byte[] { 1, 0x60, 0, 0 });
+			var id = new byte[] { 0xfc, 0x36, 0x55, 0xe8, 0x48, 0x74, 0x67, 0xcf, 0x92, 0x76, 0xac, 0x39, 0x0a, 0x4f, 0x4a, 0xf2, 0x6d, 0x6e, 0x37, 0x32 };
+
+			Assert.AreEqual("fc3655e8487467cf9276ac390a4f4af26d6e3732", BuildIdOf(Wasm(type, CustomSection("producers", "\u0000"), BuildIdSection(id), CustomSection("name", "x"))));
+		}
+
+		[Test]
+		public void ReadBuildId_ShouldCutALongIdTo20BytesLikeTheUploader()
+		{
+			var id = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+
+			Assert.AreEqual("000102030405060708090a0b0c0d0e0f10111213", BuildIdOf(Wasm(BuildIdSection(id))));
+			Assert.AreEqual("abcd", BuildIdOf(Wasm(BuildIdSection(0xab, 0xcd))));
+		}
+
+		[Test]
+		public void ReadBuildId_ShouldReturnNullWithoutTheSectionOrForNonWasm()
+		{
+			Assert.IsNull(BuildIdOf(Wasm(Section(1, new byte[] { 0 }), CustomSection("sourceMappingURL", "\u0003a.m"))));
+			Assert.IsNull(BuildIdOf(Wasm()));
+			Assert.IsNull(BuildIdOf(Encoding.UTF8.GetBytes("not a wasm module")));
+			Assert.IsNull(BuildIdOf(Wasm(BuildIdSection()).Concat(new byte[] { 10, 0x7f }).ToArray()));
 		}
 
 		[Test]
@@ -204,6 +253,20 @@ namespace BugSplatUnity.EditorTests
 			StringAssert.Contains("{\"database\":\"b\"}", twice);
 			StringAssert.DoesNotContain("{\"database\":\"a\"}", twice);
 			Assert.AreEqual(once.Length, twice.Length);
+		}
+
+		[Test]
+		public void InjectBuildConfig_ShouldBakeTheBuildIdWithOrWithoutTheOptions()
+		{
+			var loader = "function createUnityInstance(r,t,l){return t}";
+
+			var both = WebGLBuild.InjectBuildConfig(loader, "{\"database\":\"a\"}", "abcd");
+			var idOnly = WebGLBuild.InjectBuildConfig(loader, null, "abcd");
+
+			StringAssert.Contains("merged.bugsplat={\"database\":\"a\"};merged.bugsplatWasmBuildId=\"abcd\";", both);
+			StringAssert.Contains("merged.bugsplatWasmBuildId=\"abcd\";", idOnly);
+			StringAssert.DoesNotContain("merged.bugsplat=", idOnly);
+			Assert.AreEqual(loader, WebGLBuild.InjectBuildConfig(both, null, null));
 		}
 
 		static BugSplatOptions Options()

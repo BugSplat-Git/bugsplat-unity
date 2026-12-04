@@ -41,12 +41,13 @@ For the duration of each WebGL build, BugSplat:
 
 - sets **Publishing Settings > Debug Symbols** to **External** if it was **Off**. That makes Unity write the function-name map;
 - adds `-gsource-map` to `PlayerSettings.WebGL.emscriptenArgs`, for a source map of the shipped `.wasm`;
+- adds `-Wl,--build-id=sha1` to the same arguments, unless they already ask for a build id. The linker then writes a 20-byte id into the `.wasm`, which is what ties a crash to the symbols of the build it came from;
 - adds `--compiler-flags=-g --emit-source-mapping` to the additional IL2CPP arguments. The first gives the source map lines for IL2CPP's generated C++ and your native plugins; the second writes `LineNumberMappings.json`, which maps that C++ back to C#. The **IL2CPP Stacktrace Information** player setting that writes it on other platforms is refused on WebGL;
 - sets the environment variable `UNITYLINKER_ADDITIONAL_ARGS=--link-symbols`, so UnityLinker keeps your assemblies' PDBs. Without it every C# line in `LineNumberMappings.json` is `<no-source>`.
 
 Your own values are kept: the flags are appended to them. When the build finishes they're put back. A build that fails doesn't reach Unity's post-build callbacks, so its settings are put back at the start of the next build or the next time the editor loads (they're saved in `Library/BugSplat/webgl-build-settings.json` meanwhile).
 
-After the build, BugSplat uploads three files for the database, application and version, named for the shipped `.wasm`, with any `.br`, `.gz` or `.unityweb` suffix removed (`<wasmBase>`):
+After the build, BugSplat uploads three files, named for the shipped `.wasm`, with any `.br`, `.gz` or `.unityweb` suffix removed (`<wasmBase>`):
 
 | Uploaded as | From |
 | --- | --- |
@@ -54,12 +55,15 @@ After the build, BugSplat uploads three files for the database, application and 
 | `<wasmBase>.wasm.map` | `Library/Bee/artifacts/WebGL/build/debug_WebGL_wasm/build.wasm.map`. Unity doesn't copy it into `Build/` |
 | `LineNumberMappings-webgl.json` | `Library/Bee/artifacts/WebGL/il2cppOutput/cpp/Symbols/LineNumberMappings.json` |
 
-The symbol-upload release this package downloads (v11.2.0) uploads the source map and the line mappings, but skips `<wasmBase>.symbols.json` with "missing dbgId"; a later release uploads it too.
+The files are stored under the `.wasm`'s build id. BugSplat also writes that id into `Build/<name>.loader.js`, and a WebAssembly crash report carries it, so each crash is symbolicated with the files of the build it came from, even when two builds have the same version. A build without an id, such as one whose own emscripten arguments turn it off, has its symbols stored with the version instead, where a later build of that version replaces them.
+
+The symbol-upload release this package downloads (v11.2.0) predates build ids: it stores the source map and the line mappings with the version and skips `<wasmBase>.symbols.json` with "missing dbgId". A later release stores all three under the build id.
 
 ### What ships
 
 - **The function-name map.** When BugSplat turned External on, it deletes `Build/<name>.symbols.json` and the `symbolsUrl` line Unity added to `index.html` after uploading. Deployed, that file is about 7 MB of your function names, readable by anyone, and Unity's loader downloads it on an error only to tidy up the text of its alert. If you chose External yourself, both are left alone.
-- **The `.wasm`.** `-gsource-map` and the IL2CPP flags don't change the WebAssembly code. Emscripten does append a 34-byte `sourceMappingURL` section naming `build.wasm.map`; BugSplat removes it when compression is **Disabled**, which leaves the `.wasm` byte-identical to a build without the flag. A Brotli or gzip `.wasm` keeps it, and a browser with developer tools open may then report that it couldn't load `build.wasm.map`.
+- **The `.wasm`.** `-gsource-map` and the IL2CPP flags don't change the WebAssembly code. Emscripten does append a 34-byte `sourceMappingURL` section naming `build.wasm.map`; BugSplat removes it when compression is **Disabled**. A Brotli or gzip `.wasm` keeps it, and a browser with developer tools open may then report that it couldn't load `build.wasm.map`.
+- **The build id.** `-Wl,--build-id=sha1` adds a `build_id` section of about 30 bytes to the `.wasm`: a hash of the module, which says nothing about your code.
 - **`--link-symbols`** is the one flag that changes the shipped `.wasm`, and only slightly: the size and the code section stay the same, but about 165 bytes of the data section differ. With symbols, UnityLinker keeps one more generic type reference in `Unity.Scripting.dll`, `DelegateWithContext<LifecycleNativeDelegate>`, so IL2CPP numbers its generic instances differently.
 
 ### Build time

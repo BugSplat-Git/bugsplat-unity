@@ -36,6 +36,10 @@ namespace BugSplatUnity.Editor
 	{
 		internal const string LinkerArgsEnvironmentVariable = "UNITYLINKER_ADDITIONAL_ARGS";
 		internal const string SourceMapArg = "-gsource-map";
+		internal const string BuildIdArgPrefix = "-Wl,--build-id";
+		internal const string BuildIdArg = BuildIdArgPrefix + "=sha1";
+		internal const string BuildIdConfigKey = "bugsplatWasmBuildId";
+		internal const string SymbolFilesGlob = "*.{json,map}";
 		internal static readonly string[] Il2CppLineInfoArgs = { "--compiler-flags=-g", "--emit-source-mapping" };
 		internal const string LinkSymbolsArg = "--link-symbols";
 		internal const string LineNumberMappingsName = "LineNumberMappings-webgl.json";
@@ -101,7 +105,7 @@ namespace BugSplatUnity.Editor
 			new WebGLBuildSettings
 			{
 				DebugSymbolMode = original.DebugSymbolMode == WebGLDebugSymbolMode.Off ? WebGLDebugSymbolMode.External : original.DebugSymbolMode,
-				EmscriptenArgs = AppendArgs(original.EmscriptenArgs, SourceMapArg),
+				EmscriptenArgs = WithBuildId(AppendArgs(original.EmscriptenArgs, SourceMapArg)),
 				Il2CppArgs = AppendArgs(original.Il2CppArgs, Il2CppLineInfoArgs),
 				LinkerArgs = AppendArgs(original.LinkerArgs, LinkSymbolsArg),
 			};
@@ -121,6 +125,13 @@ namespace BugSplatUnity.Editor
 			}
 			return builder.ToString();
 		}
+
+		// The build id is what a crash and its symbol files are matched on. A project that already
+		// asks the linker for one keeps its own.
+		internal static string WithBuildId(string emscriptenArgs) =>
+			Regex.Split((emscriptenArgs ?? "").Trim(), @"\s+").Any(arg => arg.StartsWith(BuildIdArgPrefix, StringComparison.Ordinal))
+				? emscriptenArgs
+				: AppendArgs(emscriptenArgs, BuildIdArg);
 
 		internal static bool HasSourceMapArg(string emscriptenArgs) =>
 			Regex.Split((emscriptenArgs ?? "").Trim(), @"\s+").Any(arg => arg.StartsWith(SourceMapArg, StringComparison.Ordinal));
@@ -248,6 +259,101 @@ namespace BugSplatUnity.Editor
 			return null;
 		}
 
+		const int BuildIdLength = 20;
+
+		/// <summary>
+		/// The wasm's build id as BugSplat stores it: the bytes of the build_id custom section, which
+		/// wasm-ld writes for --build-id, as lowercase hex and cut to 20 bytes like an ELF build id.
+		/// Null when the file is not a wasm module or has no such section.
+		/// </summary>
+		internal static string ReadBuildId(Stream wasm)
+		{
+			var header = new byte[8];
+			if (wasm.Read(header, 0, header.Length) != header.Length || header[0] != 0 || header[1] != (byte)'a' || header[2] != (byte)'s' || header[3] != (byte)'m')
+				return null;
+
+			while (true)
+			{
+				var id = wasm.ReadByte();
+				var size = ReadLeb128(wasm);
+				if (id < 0 || size < 0)
+					return null;
+
+				var end = wasm.Position + size;
+				if (end > wasm.Length)
+					return null;
+
+				if (id == 0 && ReadString(wasm, end) == "build_id")
+				{
+					var length = ReadLeb128(wasm);
+					if (length <= 0 || wasm.Position + length > end)
+						return null;
+
+					var bytes = new byte[Math.Min(length, BuildIdLength)];
+					if (wasm.Read(bytes, 0, bytes.Length) != bytes.Length)
+						return null;
+
+					return string.Concat(bytes.Select(b => b.ToString("x2")));
+				}
+
+				wasm.Position = end;
+			}
+		}
+
+		static string ReadString(Stream stream, long end)
+		{
+			var length = ReadLeb128(stream);
+			if (length < 0 || stream.Position + length > end)
+				return null;
+
+			var bytes = new byte[length];
+			return stream.Read(bytes, 0, length) == length ? Encoding.UTF8.GetString(bytes) : null;
+		}
+
+		static int ReadLeb128(Stream stream)
+		{
+			var result = 0;
+			for (var shift = 0; shift < 35; shift += 7)
+			{
+				var b = stream.ReadByte();
+				if (b < 0)
+					return -1;
+				result |= (b & 0x7f) << shift;
+				if ((b & 0x80) == 0)
+					return result;
+			}
+			return -1;
+		}
+
+		// A compressed build ships <name>.wasm.br, .gz or .unityweb; the linker's own output has the
+		// same build id and is not compressed.
+		static string FindUncompressedWasm(string buildDir)
+		{
+			var shipped = FindShippedWasm(buildDir);
+			if (shipped != null && shipped.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase))
+				return shipped;
+
+			var linked = Path.GetFullPath(Path.Combine(BeeBuildDir, "build.wasm"));
+			return File.Exists(linked) ? linked : null;
+		}
+
+		static string ReadBuildId(string wasmPath)
+		{
+			if (wasmPath == null)
+				return null;
+
+			try
+			{
+				using (var wasm = File.OpenRead(wasmPath))
+					return ReadBuildId(wasm);
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				Debug.LogWarning($"BugSplat: could not read the build id of {wasmPath}: {e.Message}");
+				return null;
+			}
+		}
+
 		static int ReadLeb128(byte[] bytes, ref int position)
 		{
 			var result = 0;
@@ -280,17 +386,23 @@ namespace BugSplatUnity.Editor
 
 		const string BuildConfigMarker = "/* BugSplat build config */";
 
-		internal static string InjectBuildConfig(string loaderJs, string configJson)
+		// configJson is the options a crash before C# starts is reported with, and wasmBuildId the
+		// id the capture script sends with every WebAssembly crash. Either may be null.
+		internal static string InjectBuildConfig(string loaderJs, string configJson, string wasmBuildId = null)
 		{
 			var markerIndex = loaderJs.IndexOf("\n" + BuildConfigMarker, StringComparison.Ordinal);
 			if (markerIndex >= 0)
 				loaderJs = loaderJs.Substring(0, markerIndex);
 
+			if (configJson == null && wasmBuildId == null)
+				return loaderJs;
+
 			return loaderJs + "\n" + BuildConfigMarker +
 				"(function(){if(typeof createUnityInstance!==\"function\")return;var create=createUnityInstance;" +
 				"createUnityInstance=function(canvas,config,onProgress){var merged={};config=config||{};" +
 				"for(var key in config)merged[key]=config[key];" +
-				"if(!merged.bugsplat)merged.bugsplat=" + configJson + ";" +
+				(configJson != null ? "if(!merged.bugsplat)merged.bugsplat=" + configJson + ";" : "") +
+				(wasmBuildId != null ? "merged." + BuildIdConfigKey + "=\"" + wasmBuildId + "\";" : "") +
 				"return create.call(this,canvas,merged,onProgress)}})();\n";
 		}
 
@@ -340,8 +452,10 @@ namespace BugSplatUnity.Editor
 		internal static void PostProcess(string pathToBuiltProject, BugSplatOptions options)
 		{
 			var buildDir = Path.Combine(pathToBuiltProject, "Build");
+			var uncompressedWasm = FindUncompressedWasm(buildDir);
+			var buildId = ReadBuildId(uncompressedWasm);
 
-			BakeConfig(buildDir, options);
+			BakeConfig(buildDir, options, buildId);
 
 			var original = Original;
 			if (original == null)
@@ -378,8 +492,15 @@ namespace BugSplatUnity.Editor
 				if (staged.Count == 0)
 					return;
 
-				Debug.Log($"BugSplat: uploading WebGL symbols: {string.Join(", ", staged)}");
-				BuildPostprocessors.UploadSymbols(stagingDir, "*", options, exitCode =>
+				// The uploader reads the build id from the wasm beside the files and stores them
+				// under it; the wasm itself is not uploaded.
+				if (buildId != null)
+					File.Copy(uncompressedWasm, Path.Combine(stagingDir, wasmBase + ".wasm"), true);
+				else
+					Debug.LogWarning($"BugSplat: the WebGL build has no build id, so its symbols are stored with version {options.Version} and a later build of that version replaces them.");
+
+				Debug.Log($"BugSplat: uploading WebGL symbols: {string.Join(", ", staged)}" + (buildId != null ? $" for build id {buildId}" : ""));
+				BuildPostprocessors.UploadSymbols(stagingDir, SymbolFilesGlob, options, exitCode =>
 				{
 					if (exitCode != 0)
 						Debug.LogError("BugSplat. Could not upload WebGL symbols.");
@@ -415,21 +536,25 @@ namespace BugSplatUnity.Editor
 			staged.Add(Path.GetFileName(destination));
 		}
 
-		static void BakeConfig(string buildDir, BugSplatOptions options)
+		static void BakeConfig(string buildDir, BugSplatOptions options, string wasmBuildId)
 		{
 			var defines = PlayerBuildDefines.For(NamedBuildTarget.WebGL);
-			if (!ShouldBakeConfig(options, defines) || !Directory.Exists(buildDir))
+			var bakeConfig = ShouldBakeConfig(options, defines);
+			if (!ShouldIncludeJspre(options, defines))
+				wasmBuildId = null;
+
+			if ((!bakeConfig && wasmBuildId == null) || !Directory.Exists(buildDir))
 				return;
 
 			var loaders = Directory.GetFiles(buildDir, "*.loader.js");
 			if (loaders.Length != 1)
 			{
-				Debug.LogWarning($"BugSplat: could not find exactly one loader.js in {buildDir}, so a WebAssembly crash before BugSplat initializes will not be reported.");
+				Debug.LogWarning($"BugSplat: could not find exactly one loader.js in {buildDir}, so a WebAssembly crash before BugSplat initializes will not be reported, and no crash will carry the wasm's build id.");
 				return;
 			}
 
-			var config = BuildConfigJson(options, PlayerSettings.productName, PlayerSettings.bundleVersion);
-			File.WriteAllText(loaders[0], InjectBuildConfig(File.ReadAllText(loaders[0]), config));
+			var config = bakeConfig ? BuildConfigJson(options, PlayerSettings.productName, PlayerSettings.bundleVersion) : null;
+			File.WriteAllText(loaders[0], InjectBuildConfig(File.ReadAllText(loaders[0]), config, wasmBuildId));
 		}
 
 		static void RemoveSourceMappingUrl(string wasmPath)
