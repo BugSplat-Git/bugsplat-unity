@@ -91,7 +91,7 @@
 
   // One console hook, one pair of window listeners and one report per page, however many players
   // the page creates. A failure goes to the player whose wasm is in the stack, else the oldest
-  // one that has reporting on.
+  // one that can post it now, else the oldest one that has reporting on.
   var page = window['__BugSplatWebGL'];
   if (!page) {
     page = window['__BugSplatWebGL'] = { 'logs': [], 'players': [], 'reported': false };
@@ -102,16 +102,23 @@
         return;
       }
       var owner = null;
+      var waiting = null;
       for (var i = 0; i < page['players'].length; i++) {
         var candidate = page['players'][i];
         if (candidate['codeUrl'] && text.indexOf(candidate['codeUrl']) >= 0) {
           owner = candidate;
           break;
         }
-        if (!owner && candidate['enabled']()) {
-          owner = candidate;
+        if (!candidate['enabled']()) {
+          continue;
+        }
+        if (candidate['configured']()) {
+          owner = owner || candidate;
+        } else {
+          waiting = waiting || candidate;
         }
       }
+      owner = owner || waiting;
       if (owner) {
         owner['capture'](source, text);
       }
@@ -150,9 +157,14 @@
     flush();
   }
 
-  function flush() {
+  function currentConfig() {
     var current = config || Module['bugsplat'];
-    if (!pending || page['reported'] || disabled || !current || !current['database']) {
+    return current && current['database'] ? current : null;
+  }
+
+  function flush() {
+    var current = currentConfig();
+    if (!pending || page['reported'] || disabled || !current) {
       return;
     }
     page['reported'] = true;
@@ -226,7 +238,12 @@
     }
   };
 
-  var player = { 'codeUrl': '', 'capture': capture, 'enabled': function () { return !disabled; } };
+  var player = {
+    'codeUrl': '',
+    'capture': capture,
+    'enabled': function () { return !disabled; },
+    'configured': function () { return !!currentConfig(); }
+  };
   try {
     if (Module['codeUrl']) {
       player['codeUrl'] = new URL(Module['codeUrl'], document.baseURI).href;

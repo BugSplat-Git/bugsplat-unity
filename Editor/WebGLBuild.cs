@@ -362,6 +362,9 @@ namespace BugSplatUnity.Editor
 			var stagingDir = Path.GetFullPath(Path.Combine("Temp", "BugSplat", Guid.NewGuid().ToString("N")));
 			try
 			{
+				if (original.DebugSymbolMode == WebGLDebugSymbolMode.Off)
+					RemoveDeployedSymbols(pathToBuiltProject, buildDir);
+
 				Directory.CreateDirectory(stagingDir);
 				var staged = new List<string>();
 
@@ -371,9 +374,6 @@ namespace BugSplatUnity.Editor
 
 				Stage(Path.GetFullPath(Path.Combine(BeeBuildDir, "build.wasm.map")), Path.Combine(stagingDir, wasmBase + ".wasm.map"), staged);
 				Stage(Path.GetFullPath(BeeLineNumberMappings), Path.Combine(stagingDir, LineNumberMappingsName), staged);
-
-				if (original.DebugSymbolMode == WebGLDebugSymbolMode.Off)
-					RemoveDeployedSymbols(pathToBuiltProject, buildDir);
 
 				if (staged.Count == 0)
 					return;
