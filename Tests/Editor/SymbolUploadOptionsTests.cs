@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Threading;
 using BugSplatUnity.Editor;
 using BugSplatUnity.Runtime.Client;
@@ -82,6 +83,32 @@ namespace BugSplatUnity.EditorTests
 
 			options.UploadDebugSymbolsForWindows = false;
 			Assert.IsFalse(BuildPostprocessors.ShouldWarnCopyPdbFilesOff(BuildTarget.StandaloneWindows64, options, false));
+		}
+
+		[TestCase(RuntimePlatform.WindowsEditor, Architecture.X64, SymbolUploadRelease.Windows)]
+		[TestCase(RuntimePlatform.WindowsEditor, Architecture.Arm64, SymbolUploadRelease.Windows)]
+		[TestCase(RuntimePlatform.OSXEditor, Architecture.Arm64, SymbolUploadRelease.MacOS)]
+		[TestCase(RuntimePlatform.OSXEditor, Architecture.X64, SymbolUploadRelease.MacOSIntel)]
+		[TestCase(RuntimePlatform.LinuxEditor, Architecture.X64, SymbolUploadRelease.Linux)]
+		[TestCase(RuntimePlatform.LinuxEditor, Architecture.Arm64, SymbolUploadRelease.LinuxArm64)]
+		public void GetCliTarget_ShouldPickTheEditorsBuild(RuntimePlatform platform, Architecture architecture, string expected)
+		{
+			Assert.AreEqual(expected, BuildPostprocessors.GetCliTarget(platform, architecture));
+		}
+
+		[Test]
+		public void GetIosUploadScript_ShouldRunTheCliWithCredentialsFromTheEnvironment()
+		{
+			var script = BuildPostprocessors.GetIosUploadScript("fred", "My Game", "1.2.3", ".bugsplat/credentials/fred.sh");
+
+			StringAssert.Contains($"{SymbolUploadRelease.ReleaseUrl}/bugsplat-cli-$TARGET.tar.gz", script);
+			StringAssert.Contains("tar -xzf", script);
+			StringAssert.Contains("export BUGSPLAT_CLIENT_ID BUGSPLAT_CLIENT_SECRET", script);
+			StringAssert.Contains("\"$BUGSPLAT_CLI\" symbols upload \\\n    --database \"fred\"", script);
+			StringAssert.Contains("--files \"**/*.dSYM\"", script);
+			StringAssert.Contains($"--files \"{BuildPostprocessors.IosLineNumberMappingsName}\"", script);
+			StringAssert.DoesNotContain("--client-secret", script);
+			StringAssert.DoesNotContain("--clientSecret", script);
 		}
 	}
 }

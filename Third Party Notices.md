@@ -247,10 +247,15 @@ libraries, so the DLL carries no additional third-party code.
 
 ## Tools downloaded at build time (not redistributed)
 
-`Editor/PostBuild.cs` downloads the `symbol-upload` CLI from its GitHub release
-(`https://github.com/BugSplat-Git/symbol-upload/releases/download/<version>/...`, pinned with SHA-256
-checksums in `Editor/SymbolUploadRelease.cs`) when symbol upload is enabled. It is not vendored in this package and is therefore not covered by
-this file; it is licensed MIT
+`Editor/PostBuild.cs`, and the Xcode build phase it adds to iOS projects, download the BugSplat CLI
+from its GitHub release
+(`https://github.com/BugSplat-Git/bugsplat-cli/releases/download/<version>/bugsplat-cli-<target>.zip`
+or `.tar.gz`, pinned with SHA-256 checksums in `Editor/SymbolUploadRelease.cs`) when symbol upload is
+enabled, and run it from the project's `Temp` folder or the build machine's `$TMPDIR`. It is not
+vendored in this package and is therefore not covered by this file; it is licensed MIT, Copyright (c)
+2026 BugSplat ([BugSplat-Git/bugsplat-cli](https://github.com/BugSplat-Git/bugsplat-cli/blob/main/LICENSE)).
+Each release archive carries the same `LICENSE` beside the executable. Earlier versions of this package
+downloaded the `symbol-upload` CLI instead, also MIT
 ([BugSplat-Git/symbol-upload](https://github.com/BugSplat-Git/symbol-upload/blob/main/LICENSE)).
 
 ---------
