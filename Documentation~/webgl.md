@@ -57,8 +57,6 @@ After the build, BugSplat uploads three files, named for the shipped `.wasm`, wi
 
 The files are stored under the `.wasm`'s build id. BugSplat also writes that id into `Build/<name>.loader.js`, and a WebAssembly crash report carries it, so each crash is symbolicated with the files of the build it came from, even when two builds have the same version. A build without an id, such as one whose own emscripten arguments turn it off, has its symbols stored with the version instead, where a later build of that version replaces them.
 
-The symbol-upload release this package downloads (v11.2.0) predates build ids: it stores the source map and the line mappings with the version and skips `<wasmBase>.symbols.json` with "missing dbgId". A later release stores all three under the build id.
-
 ### What ships
 
 - **The function-name map.** When BugSplat turned External on, it deletes `Build/<name>.symbols.json` and the `symbolsUrl` line Unity added to `index.html` after uploading. Deployed, that file is about 7 MB of your function names, readable by anyone, and Unity's loader downloads it on an error only to tidy up the text of its alert. If you chose External yourself, both are left alone.
