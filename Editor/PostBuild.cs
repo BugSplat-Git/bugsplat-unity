@@ -104,12 +104,18 @@ namespace BugSplatUnity.Editor
 				PostProcessMac(pathToBuiltProject, options);
 			}
 
+			if (target == BuildTarget.WebGL)
+				WebGLBuild.PostProcess(pathToBuiltProject, options);
+
 			var failure = DescribeSymbolUploadFailures(FailedSymbolUploads, options.FailBuildOnSymbolUploadError);
 			if (failure == null)
 				return;
 
 			if (options.FailBuildOnSymbolUploadError)
+			{
+				WebGLBuild.Restore();
 				throw new BuildFailedException(failure);
+			}
 
 			Debug.LogError(failure);
 		}

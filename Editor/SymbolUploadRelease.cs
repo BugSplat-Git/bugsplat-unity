@@ -13,7 +13,7 @@ namespace BugSplatUnity.Editor
 	/// </summary>
 	internal static class SymbolUploadRelease
 	{
-		internal const string Version = "v11.2.0";
+		internal const string Version = "v11.4.0";
 
 		internal const string Windows = "symbol-upload-windows.exe";
 		internal const string MacOS = "symbol-upload-macos";
@@ -26,10 +26,10 @@ namespace BugSplatUnity.Editor
 		internal static string GetSha256(string variant) =>
 			variant switch
 			{
-				Windows => "410918a93cf6f2589e3ed0a6bc59369d7027971a0fc88f19c6a7d67be2158569",
-				MacOS => "6df74617ea435b8e062e9779dc3a1f303dd4b010f5c6dea024c2a33583cb4531",
-				MacOSIntel => "e9a11b0c78c8f067ecd06084ea808ac07bb10395f31dbe50ff2a902989d34396",
-				Linux => "281dcfa6a1a16157cbe080eb862456bb756b1588cb0f4ec998289f477c33c6cf",
+				Windows => "116378a6ff01f2f8eac478ce918466727debc666dfab68da6add637226d6d26d",
+				MacOS => "4fd02be2ca56cd118659b39c59b4b394bb59a26cfe66848459db17d422bd4727",
+				MacOSIntel => "7d2f75e963a122c6a8495ffb186b1e505c7414cd06f00ac34fe6d503d37381f6",
+				Linux => "325a38494561a8e3424f86e98b974b3df515664e4be75556dd48c4d9e46cb2cc",
 				_ => throw new ArgumentException($"BugSplat. Unknown symbol-upload variant {variant}", nameof(variant))
 			};
 
