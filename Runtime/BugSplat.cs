@@ -1,4 +1,5 @@
 using BugSplatUnity.Runtime.Client;
+using BugSplatUnity.Runtime.Replay;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Util;
@@ -242,6 +243,86 @@ namespace BugSplatUnity
 #else
             StringComparison.Ordinal;
 #endif
+
+        /// <summary>
+        /// Where session replay keeps its frames, for every client created after it is set. Set it before
+        /// BugSplat initializes (from a RuntimeInitializeOnLoadMethod with AfterAssembliesLoaded, for
+        /// example) when the player needs frames in a particular writable location. Null, the default,
+        /// means a bugsplat-replay folder under Application.persistentDataPath, or under
+        /// Application.temporaryCachePath when there is no persistent data path.
+        /// </summary>
+        public static string SessionReplayDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// True when session replay is configured and supported here, so frames are being kept and attached
+        /// to reports. See CaptureSessionReplay on BugSplatOptions.
+        /// </summary>
+        public bool SessionReplayEnabled => sessionReplay != null;
+
+        /// <summary>
+        /// True while session replay capture is paused with PauseSessionReplay.
+        /// </summary>
+        public bool SessionReplayPaused => sessionReplay?.Paused ?? false;
+
+        /// <summary>
+        /// The directory holding the session replay manifest and frames, or null when session replay is off.
+        /// </summary>
+        public string SessionReplayDirectory => sessionReplay?.Ring.Directory;
+
+        /// <summary>
+        /// Stop capturing session replay frames, for example while a screen shows chat, account or payment
+        /// details. Frames already captured are kept. Safe to call from any thread, and a no-op when session
+        /// replay is off.
+        /// </summary>
+        public void PauseSessionReplay()
+        {
+            sessionReplay?.Pause();
+        }
+
+        /// <summary>
+        /// Resume session replay capture after PauseSessionReplay.
+        /// </summary>
+        public void ResumeSessionReplay()
+        {
+            sessionReplay?.Resume();
+        }
+
+        /// <summary>
+        /// The manifest followed by every frame this run has captured, oldest first, as full paths. Empty
+        /// when nothing has been captured yet or session replay is off. A frame can be replaced right after
+        /// this returns; use CopySessionReplayFiles when the files are read later. Safe to call from any thread.
+        /// </summary>
+        public IReadOnlyList<string> GetSessionReplayFiles()
+        {
+            return sessionReplay?.Ring.CurrentPaths() ?? new List<string>();
+        }
+
+        /// <summary>
+        /// Every path session replay can write: the manifest and one fixed file name per frame slot, whether or
+        /// not it holds a frame yet. For a crash handler that must name its attachments before a crash. Empty
+        /// when session replay is off.
+        /// </summary>
+        public IReadOnlyList<string> GetSessionReplayFixedPaths()
+        {
+            return sessionReplay != null ? new List<string>(sessionReplay.Ring.FixedPaths()) : new List<string>();
+        }
+
+        /// <summary>
+        /// Copies the manifest and this run's frames into destinationDirectory as one consistent set, under
+        /// their own file names, and returns the copies' paths with the manifest first. Empty when there is
+        /// nothing to copy. The caller owns the copies. Safe to call from any thread.
+        /// </summary>
+        public IReadOnlyList<string> CopySessionReplayFiles(string destinationDirectory)
+        {
+            if (sessionReplay == null || string.IsNullOrEmpty(destinationDirectory))
+            {
+                return new List<string>();
+            }
+
+            return sessionReplay.Ring.CopyTo(destinationDirectory);
+        }
+
+        internal SessionReplay sessionReplay;
 
         private IClientSettingsRepository clientSettings;
         internal IExceptionReporter exceptionReporter;
@@ -666,6 +747,14 @@ namespace BugSplatUnity
                 nativeAttachments.Add(fileInfo.FullName);
             }
 
+            // Registered before the native reporter starts, so a crash reported at the next launch
+            // picks up the frames the crashed run left behind.
+            var sessionReplay = CreateSessionReplay(options);
+            if (sessionReplay != null)
+            {
+                nativeAttachments.AddRange(sessionReplay.Ring.FixedPaths());
+            }
+
             var bugSplat = new BugSplat(
                 options.Database,
                 application,
@@ -744,8 +833,81 @@ namespace BugSplatUnity
                 }
             }
 
+            if (sessionReplay != null)
+            {
+                bugSplat.UseSessionReplay(sessionReplay);
+            }
+
             return bugSplat;
         }
+
+        internal delegate bool SessionReplaySupportCheck(out string reason);
+
+        internal static SessionReplaySupportCheck IsSessionReplaySupported = SessionReplay.IsSupported;
+
+        private static SessionReplay CreateSessionReplay(BugSplatOptions options)
+        {
+            if (!options.CaptureSessionReplay)
+            {
+                return null;
+            }
+
+            if (!IsSessionReplaySupported(out var reason))
+            {
+                Debug.Log($"BugSplat info: session replay is off because {reason}.");
+                return null;
+            }
+
+            var settings = new SessionReplaySettings(
+                options.SessionReplayIntervalMs,
+                options.SessionReplayFrameCount,
+                options.SessionReplayMaxSize);
+
+            var directory = string.IsNullOrEmpty(SessionReplayDirectoryOverride)
+                ? SessionReplay.DefaultDirectory()
+                : SessionReplayDirectoryOverride;
+            if (string.IsNullOrEmpty(directory))
+            {
+                Debug.Log("BugSplat info: session replay is off because this player has no writable directory for it.");
+                return null;
+            }
+
+            return new SessionReplay(Path.GetFullPath(directory), settings);
+        }
+
+        internal void UseSessionReplay(SessionReplay replay)
+        {
+            sessionReplay = replay;
+
+            if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
+            {
+                dotNetStandardExceptionReporter.copySessionReplayFiles = CopySessionReplayFiles;
+            }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // From Android 12 a native crash uploads at the next launch, on a background thread that
+            // reads the crashed run's frames some time after init returns.
+            if (nativeCrashReportingEnabled && AndroidSdkVersion() >= 31)
+            {
+                replay.PreviousRunGraceSeconds = 5f;
+            }
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static int AndroidSdkVersion()
+        {
+            try
+            {
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                return version.GetStatic<int>("SDK_INT");
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+#endif
 
         /// <summary>
         /// Resolves PersistentDataFileAttachmentPaths against persistentDataPath, dropping entries that are

@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using BugSplatUnity.Runtime.Replay;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -58,6 +59,11 @@ namespace BugSplatUnity.Runtime.Manager
 		private void Attach(BugSplat bugSplat, Settings settings)
 		{
 			this.bugSplat = bugSplat;
+
+			if (bugSplat.sessionReplay != null && Application.isPlaying)
+			{
+				SessionReplayRecorder.Attach(gameObject, bugSplat.sessionReplay);
+			}
 
 			if (!settings.RegisterLogMessageReceived)
 			{

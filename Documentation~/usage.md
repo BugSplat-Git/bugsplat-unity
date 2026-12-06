@@ -134,6 +134,46 @@ This is on by default. Uncheck **Capture Unobserved Task Exceptions** on your `B
 
 Two things are worth knowing about the timing. The runtime raises this event only when a garbage collection notices the faulted `Task`, so reports arrive well after the failure and a `Task` that is never collected is never reported. And BugSplat deliberately does **not** call `SetObserved()` on these — marking the exception observed would suppress whatever your project does with it next, and reporting a failure must not change whether that failure happens.
 
+## Session Replay
+
+Session replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots on disk: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
+
+It is off by default. Check **Capture Session Replay** on your `BugSplatOptions` asset to turn it on, and change **Session Replay Interval Ms**, **Session Replay Frame Count** (up to 100) and **Session Replay Max Size** if the defaults don't suit your game.
+
+Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
+
+```cs
+void OnEnable() => BugSplat.Instance?.PauseSessionReplay();
+void OnDisable() => BugSplat.Instance?.ResumeSessionReplay();
+```
+
+Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding and file writes run on a background thread. It runs on any player target that supports asynchronous GPU readback and has a writable directory. It turns itself off, with one line in the log, where that isn't true: on WebGL, in batch mode, and on devices without asynchronous GPU readback. It also runs in play mode in the editor. Session replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
+
+### Files
+
+The frames are a ring of fixed file names, `bugsplat-replay-00.jpg` to `bugsplat-replay-19.jpg` (one per frame kept), next to a manifest, `bugsplat-replay.json`, which lists the frames that hold a valid image, oldest first, with the UTC time each was captured. They are kept in `bugsplat-replay` under `Application.persistentDataPath`. Every file is attached to a report under its own name.
+
+| Report | Frames attached |
+| --- | --- |
+| C# exceptions and `Post(exception)` | Yes, a copy of the frames captured so far this run |
+| Windows native crashes and hangs | Yes, read when the crash happens |
+| macOS and iOS native crashes and fatal hangs | Yes, the crashed run's frames, read when the report is prepared at the next launch |
+| Android native crashes, Android 8 to 11 | Yes, read when the crash happens |
+| Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch. Capture waits 5 seconds after launch so those frames are read before they are replaced |
+| Android ANRs, `PostFeedback`, `Post(FileInfo minidump)` | No |
+
+At startup, once the native crash reporter has picked up the previous run's frames, BugSplat deletes them, so a report from this run never carries frames from an earlier one.
+
+### For add-on packages
+
+A package that reports crashes another way can attach the same files:
+
+- `BugSplat.SessionReplayDirectoryOverride`: set before BugSplat initializes to keep the frames in a different writable directory.
+- `bugsplat.SessionReplayDirectory`: the directory in use, or null when session replay is off.
+- `bugsplat.GetSessionReplayFixedPaths()`: the manifest and every frame slot, for a crash handler that names its attachments ahead of time.
+- `bugsplat.GetSessionReplayFiles()`: the manifest and the frames that hold an image now, oldest first.
+- `bugsplat.CopySessionReplayFiles(directory)`: a consistent copy of those files, for an upload that reads them later.
+
 ## Windows Crashes
 
 BugSplat captures native Windows crashes via [BugSplat for Windows](https://docs.bugsplat.com/integrations/desktop/windows). See the [Windows](windows.md) section for setup details.

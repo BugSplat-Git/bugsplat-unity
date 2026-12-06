@@ -22,6 +22,8 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal IReportUploadGuardService reportUploadGuardService;
 
+        internal Func<string, IReadOnlyList<string>> copySessionReplayFiles;
+
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
             IDotNetStandardExceptionClient exceptionClient
@@ -243,9 +245,18 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
+            var copyReplay = copySessionReplayFiles;
+            var replayDirectory = copyReplay != null
+                ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
+                : null;
             var task = Task.Run(
                 async () =>
                 {
+                    if (copyReplay != null)
+                    {
+                        AddSessionReplayAttachments(copyReplay, replayDirectory, options);
+                    }
+
                     var result = await exceptionClient.Post(stackTrace, options);
                     var contents = await result.Content.ReadAsStringAsync();
                     return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
@@ -258,6 +269,7 @@ namespace BugSplatUnity.Runtime.Reporter
             }
 
             DeleteTempFiles(tempFiles);
+            DeleteTempDirectory(replayDirectory);
 
             try
             {
@@ -285,6 +297,36 @@ namespace BugSplatUnity.Runtime.Reporter
                     Exception = stackTrace,
                     Message = $"BugSplat upload failed with exception: {ex}",
                 });
+            }
+        }
+
+        internal static void AddSessionReplayAttachments(Func<string, IReadOnlyList<string>> copySessionReplayFiles, string directory, IReportPostOptions options)
+        {
+            try
+            {
+                foreach (var path in copySessionReplayFiles(directory))
+                {
+                    options.AdditionalAttachments.Add(new FileInfo(path));
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not attach session replay frames: {ex.Message}");
+            }
+        }
+
+        private static void DeleteTempDirectory(string directory)
+        {
+            try
+            {
+                if (directory != null && Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not delete {directory}: {ex.Message}");
             }
         }
 
