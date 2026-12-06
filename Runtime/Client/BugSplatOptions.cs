@@ -89,7 +89,7 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Milliseconds between session replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
 		public int SessionReplayIntervalMs = 1000;
 
-		[Tooltip("How many session replay frames to keep. Defaults to 20. Between 1 and 100.")]
+		[Tooltip("How many session replay frames to keep. Defaults to 20. Between 1 and 100. On Windows with native crash reporting, Player.log, your persistent data attachments, the manifest and the frames must fit in the native reporter's 24 attachments, so fewer frames are kept when they don't.")]
 		public int SessionReplayFrameCount = 20;
 
 		[Tooltip("Longest edge of a session replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]

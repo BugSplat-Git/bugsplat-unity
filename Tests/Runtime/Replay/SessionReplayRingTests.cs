@@ -213,6 +213,19 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Assert.AreEqual(SessionReplaySettings.MinMaxSize, sut.MaxSize);
         }
 
+        [TestCase(20, 0, 24, 20)]
+        [TestCase(20, 1, 24, 20)]
+        [TestCase(20, 3, 24, 20)]
+        [TestCase(20, 4, 24, 19)]
+        [TestCase(100, 1, 24, 22)]
+        [TestCase(20, 22, 24, 1)]
+        [TestCase(20, 23, 24, 0)]
+        [TestCase(20, 30, 24, -7)]
+        public void FitFrameCount_ShouldLeaveRoomForOtherAttachmentsAndTheManifest(int frameCount, int otherAttachments, int limit, int expected)
+        {
+            Assert.AreEqual(expected, SessionReplaySettings.FitFrameCount(frameCount, otherAttachments, limit));
+        }
+
         [TestCase(1920, 1080, 640, 640, 360)]
         [TestCase(1080, 2400, 640, 288, 640)]
         [TestCase(320, 200, 640, 320, 200)]

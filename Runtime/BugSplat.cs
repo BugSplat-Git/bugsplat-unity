@@ -7,6 +7,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 #if (UNITY_IOS || UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
@@ -489,6 +490,10 @@ namespace BugSplatUnity
                 {
                     nativeCrashReportingEnabled = true;
 
+                    // Ahead of the seeded files: the native list is capped, and session replay frames come last
+                    // so they are what is lost if it fills, not Player.log.
+                    SetNativePlayerLogAttachment(capturePlayerLog);
+
                     // Windows captures attachments at crash time, so after init is early enough.
                     foreach (var path in seededNativeAttachments)
                     {
@@ -513,8 +518,6 @@ namespace BugSplatUnity
 #if UNITY_STANDALONE_WIN
                     RouteCoreClrFatalErrorsToBugSplat();
 #endif
-
-                    SetNativePlayerLogAttachment(capturePlayerLog);
 
                     BugSplat_PostAllCrashesAsync();
 #if !UNITY_GAMECORE
@@ -749,8 +752,10 @@ namespace BugSplatUnity
 
             // Registered before the native reporter starts, so a crash reported at the next launch
             // picks up the frames the crashed run left behind.
-            var sessionReplay = CreateSessionReplay(options);
-            if (sessionReplay != null)
+            var limit = NativeAttachmentLimit(options);
+            var otherNativeAttachments = CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog);
+            var sessionReplay = CreateSessionReplay(options, limit, otherNativeAttachments);
+            if (sessionReplay != null && (limit == null || sessionReplay.Ring.FixedPaths().Count() + otherNativeAttachments <= limit))
             {
                 nativeAttachments.AddRange(sessionReplay.Ring.FixedPaths());
             }
@@ -845,7 +850,30 @@ namespace BugSplatUnity
 
         internal static SessionReplaySupportCheck IsSessionReplaySupported = SessionReplay.IsSupported;
 
-        private static SessionReplay CreateSessionReplay(BugSplatOptions options)
+        internal const int WindowsNativeAttachmentLimit = 24;
+
+        private static int? NativeAttachmentLimit(BugSplatOptions options)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            return options.UseNativeCrashReportingForWindows ? WindowsNativeAttachmentLimit : (int?)null;
+#else
+            return null;
+#endif
+        }
+
+        private static int CountOtherNativeAttachments(List<string> paths, bool capturePlayerLog)
+        {
+            var distinct = new HashSet<string>(paths, nativeAttachmentPathComparer);
+            var playerLog = NormalizeNativeAttachmentPath(Application.consoleLogPath);
+            if (capturePlayerLog && playerLog != null)
+            {
+                distinct.Add(playerLog);
+            }
+
+            return distinct.Count;
+        }
+
+        private static SessionReplay CreateSessionReplay(BugSplatOptions options, int? nativeAttachmentLimit = null, int otherNativeAttachments = 0)
         {
             if (!options.CaptureSessionReplay)
             {
@@ -862,6 +890,20 @@ namespace BugSplatUnity
                 options.SessionReplayIntervalMs,
                 options.SessionReplayFrameCount,
                 options.SessionReplayMaxSize);
+
+            if (nativeAttachmentLimit.HasValue)
+            {
+                var fitted = SessionReplaySettings.FitFrameCount(settings.FrameCount, otherNativeAttachments, nativeAttachmentLimit.Value);
+                if (fitted < 1)
+                {
+                    Debug.LogWarning($"BugSplat warning: the native crash reporter takes at most {nativeAttachmentLimit} attachments and {otherNativeAttachments} are already in use, so session replay frames are attached to C# exception reports only, not to native crash and hang reports.");
+                }
+                else if (fitted < settings.FrameCount)
+                {
+                    Debug.LogWarning($"BugSplat warning: session replay keeps {fitted} frames instead of {settings.FrameCount}. The native crash reporter takes at most {nativeAttachmentLimit} attachments, {otherNativeAttachments} are already in use, and the manifest needs one.");
+                    settings = new SessionReplaySettings(settings.IntervalMs, fitted, settings.MaxSize);
+                }
+            }
 
             var directory = string.IsNullOrEmpty(SessionReplayDirectoryOverride)
                 ? SessionReplay.DefaultDirectory()
@@ -892,6 +934,12 @@ namespace BugSplatUnity
                 replay.PreviousRunGraceSeconds = 5f;
             }
 #endif
+
+            // Straight after native start, so a crash before the recorder's first frame can't carry the last run's frames.
+            if (replay.PreviousRunGraceSeconds <= 0)
+            {
+                replay.TryClearPreviousRun();
+            }
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR

@@ -95,6 +95,20 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void CreateFromOptions_WhenEnabled_ShouldClearThePreviousRunsFilesBeforeReturning()
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllBytes(Path.Combine(directory, "bugsplat-replay-00.jpg"), new byte[] { 1 });
+            File.WriteAllText(Path.Combine(directory, "bugsplat-replay.json"), "{}");
+            options.CaptureSessionReplay = true;
+
+            var sut = BugSplat.CreateFromOptions(options);
+
+            Assert.True(sut.sessionReplay.PreviousRunCleared);
+            Assert.IsEmpty(Directory.GetFiles(directory));
+        }
+
+        [Test]
         public void PauseAndResume_ShouldToggleSessionReplayPaused()
         {
             options.CaptureSessionReplay = true;

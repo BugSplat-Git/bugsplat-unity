@@ -25,6 +25,11 @@ namespace BugSplatUnity.Runtime.Replay
             MaxSize = Mathf.Clamp(maxSize, MinMaxSize, MaxMaxSize);
         }
 
+        public static int FitFrameCount(int frameCount, int otherAttachments, int attachmentLimit)
+        {
+            return Math.Min(frameCount, attachmentLimit - otherAttachments - 1);
+        }
+
         public static (int width, int height) ScaleToFit(int width, int height, int maxSize)
         {
             if (width <= 0 || height <= 0)
@@ -98,6 +103,23 @@ namespace BugSplatUnity.Runtime.Replay
 
             reason = null;
             return true;
+        }
+
+        public bool PreviousRunCleared { get; private set; }
+
+        public bool TryClearPreviousRun()
+        {
+            try
+            {
+                Ring.Reset();
+                PreviousRunCleared = true;
+            }
+            catch (Exception)
+            {
+                PreviousRunCleared = false;
+            }
+
+            return PreviousRunCleared;
         }
 
         public void Pause() => paused = true;

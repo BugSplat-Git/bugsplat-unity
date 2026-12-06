@@ -156,7 +156,7 @@ The frames are a ring of fixed file names, `bugsplat-replay-00.jpg` to `bugsplat
 | Report | Frames attached |
 | --- | --- |
 | C# exceptions and `Post(exception)` | Yes, a copy of the frames captured so far this run |
-| Windows native crashes and hangs | Yes, read when the crash happens |
+| Windows native crashes and hangs | Yes, read when the crash happens. The native reporter takes at most 24 attachments, so fewer frames are kept if `Player.log` and your own files leave no room for all of them; see `SessionReplayFrameCount` in [API](api.md#bugsplat-options) |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's frames, read when the report is prepared at the next launch |
 | Android native crashes, Android 8 to 11 | Yes, read when the crash happens |
 | Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch. Capture waits 5 seconds after launch so those frames are read before they are replaced |

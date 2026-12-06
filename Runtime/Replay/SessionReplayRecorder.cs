@@ -34,7 +34,7 @@ namespace BugSplatUnity.Runtime.Replay
                 yield return new WaitForSecondsRealtime(replay.PreviousRunGraceSeconds);
             }
 
-            var reset = Task.Run(() => replay.Ring.Reset());
+            var reset = replay.PreviousRunCleared ? Task.CompletedTask : Task.Run(() => replay.Ring.Reset());
             while (!reset.IsCompleted)
             {
                 yield return null;
