@@ -29,21 +29,9 @@ namespace BugSplatUnity.Runtime.Replay
 
         private IEnumerator Run()
         {
-            if (replay.PreviousRunGraceSeconds > 0)
+            if (replay.PendingSink != null)
             {
-                yield return new WaitForSecondsRealtime(replay.PreviousRunGraceSeconds);
-            }
-
-            var reset = replay.PreviousRunCleared ? Task.CompletedTask : Task.Run(() => replay.Ring.Reset());
-            while (!reset.IsCompleted)
-            {
-                yield return null;
-            }
-
-            if (reset.IsFaulted)
-            {
-                Debug.Log($"BugSplat info: session replay is off because {replay.Ring.Directory} is not writable: {reset.Exception?.GetBaseException().Message}");
-                yield break;
+                StartCoroutine(AttachPendingSink());
             }
 
             var endOfFrame = new WaitForEndOfFrame();
@@ -67,6 +55,26 @@ namespace BugSplatUnity.Runtime.Replay
                 }
 
                 Capture();
+            }
+        }
+
+        private IEnumerator AttachPendingSink()
+        {
+            if (replay.PreviousRunGraceSeconds > 0)
+            {
+                yield return new WaitForSecondsRealtime(replay.PreviousRunGraceSeconds);
+            }
+
+            Exception error = null;
+            var attach = Task.Run(() => replay.TryAttachPendingSink(out error));
+            while (!attach.IsCompleted)
+            {
+                yield return null;
+            }
+
+            if (error != null)
+            {
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include session replay frames: {error.Message}");
             }
         }
 
@@ -122,9 +130,13 @@ namespace BugSplatUnity.Runtime.Replay
             {
                 try
                 {
-                    var jpeg = ImageConversion.EncodeArrayToJPG(
-                        frame, GraphicsFormat.R8G8B8A8_UNorm, (uint)width, (uint)height, 0, SessionReplaySettings.JpegQuality);
-                    ring.Write(jpeg, width, height, timestamp);
+                    var jpeg = SessionReplaySettings.EncodeToFit(
+                        quality => ImageConversion.EncodeArrayToJPG(frame, GraphicsFormat.R8G8B8A8_UNorm, (uint)width, (uint)height, 0, quality),
+                        ring.SlotCapacity);
+                    if (jpeg != null)
+                    {
+                        ring.Write(jpeg, width, height, timestamp);
+                    }
                 }
                 catch (Exception ex)
                 {

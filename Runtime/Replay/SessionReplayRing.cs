@@ -1,258 +1,160 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Text;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace BugSplatUnity.Runtime.Replay
 {
+    internal interface IReplaySink
+    {
+        string AttachmentPath { get; }
+        void Attach(IntPtr blob, int size);
+        void FrameWritten(IntPtr blob, int slotOffset, int slotBytes, int entryOffset);
+    }
+
     internal sealed class SessionReplayRing
     {
-        internal const string ManifestFileName = "bugsplat-replay.json";
-        internal const string FramePrefix = "bugsplat-replay-";
-        internal const string FrameExtension = ".jpg";
-        internal const string TempSuffix = ".tmp";
-        internal const int MaxFrameCount = 100;
-
-        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
-
         private readonly object gate = new object();
-        private readonly bool[] valid;
-        private readonly DateTime[] timestamps;
-        private int next;
-        private int width;
-        private int height;
+        private readonly IntPtr allocation;
+        private readonly int[] lengths;
+        private readonly int dataOffset;
+        private readonly byte[] zeros;
+        private uint frameNumber;
+        private IReplaySink sink;
 
-        public string Directory { get; }
-        public int FrameCount { get; }
-        public int IntervalMs { get; }
-        public string Sdk { get; }
+        public IntPtr Pointer { get; }
+        public int Size { get; }
+        public int SlotCount { get; }
+        public int SlotCapacity { get; }
 
-        public SessionReplayRing(string directory, int frameCount, int intervalMs, string sdk = "unity")
+        public SessionReplayRing(int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight, DateTime sessionStartUtc, Guid sessionId, string sdk = "unity", string sdkVersion = "")
         {
-            if (string.IsNullOrEmpty(directory))
+            if (slotCount < 1 || slotCount > Bsr1.MaxSlots)
             {
-                throw new ArgumentException("directory cannot be null or empty", nameof(directory));
+                throw new ArgumentOutOfRangeException(nameof(slotCount), slotCount, $"must be between 1 and {Bsr1.MaxSlots}");
             }
 
-            if (frameCount < 1 || frameCount > MaxFrameCount)
+            if (slotCapacity < Bsr1.MinSlotCapacity || slotCapacity > Bsr1.MaxSlotCapacity || slotCapacity % 64 != 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(frameCount), frameCount, $"must be between 1 and {MaxFrameCount}");
+                throw new ArgumentOutOfRangeException(nameof(slotCapacity), slotCapacity, "must be a multiple of 64 between 4 KiB and 1 MiB");
             }
 
-            Directory = directory;
-            FrameCount = frameCount;
-            IntervalMs = intervalMs;
-            Sdk = sdk;
-            valid = new bool[frameCount];
-            timestamps = new DateTime[frameCount];
-        }
-
-        public static string FrameFileName(int slot)
-        {
-            return FramePrefix + slot.ToString("00", CultureInfo.InvariantCulture) + FrameExtension;
-        }
-
-        public string ManifestPath => Path.Combine(Directory, ManifestFileName);
-
-        public string FramePath(int slot) => Path.Combine(Directory, FrameFileName(slot));
-
-        public IEnumerable<string> FixedPaths()
-        {
-            yield return ManifestPath;
-            for (var slot = 0; slot < FrameCount; slot++)
+            Size = Bsr1.TotalSize(slotCount, slotCapacity);
+            if (Size > Bsr1.MaxTotalSize)
             {
-                yield return FramePath(slot);
+                throw new ArgumentOutOfRangeException(nameof(slotCount), Size, "the ring would exceed 16 MiB");
+            }
+
+            SlotCount = slotCount;
+            SlotCapacity = slotCapacity;
+            dataOffset = Bsr1.DataOffset(slotCount);
+            lengths = new int[slotCount];
+            zeros = new byte[slotCapacity];
+
+            // Never freed: a crash handler may copy this memory at any moment while the process lives.
+            allocation = Marshal.AllocHGlobal(Size + Bsr1.DataAlignment);
+            var address = allocation.ToInt64();
+            Pointer = new IntPtr((address + Bsr1.DataAlignment - 1) & ~(long)(Bsr1.DataAlignment - 1));
+
+            for (var offset = 0; offset < Size; offset += zeros.Length)
+            {
+                Marshal.Copy(zeros, 0, Pointer + offset, Math.Min(zeros.Length, Size - offset));
+            }
+
+            var header = Bsr1.BuildHeader(slotCount, slotCapacity, intervalMs, maxWidth, maxHeight, sessionStartUtc, sdk, sdkVersion, sessionId);
+            Marshal.Copy(header, 0, Pointer, header.Length);
+        }
+
+        public int FramesWritten
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return (int)frameNumber;
+                }
             }
         }
 
-        public void Reset()
+        public void SetSink(IReplaySink replaySink)
         {
             lock (gate)
             {
-                System.IO.Directory.CreateDirectory(Directory);
-
-                // Every possible slot, not just this run's count: an earlier run may have kept more frames.
-                for (var slot = 0; slot < MaxFrameCount; slot++)
+                sink = null;
+                if (replaySink != null)
                 {
-                    DeleteIfExists(Path.Combine(Directory, FrameFileName(slot)));
-                    DeleteIfExists(Path.Combine(Directory, FrameFileName(slot) + TempSuffix));
-                }
-
-                DeleteIfExists(ManifestPath);
-                DeleteIfExists(ManifestPath + TempSuffix);
-
-                Array.Clear(valid, 0, valid.Length);
-                next = 0;
-                width = 0;
-                height = 0;
-            }
-        }
-
-        public void Write(byte[] jpeg, int frameWidth, int frameHeight, DateTime timestampUtc)
-        {
-            if (jpeg == null || jpeg.Length == 0)
-            {
-                return;
-            }
-
-            lock (gate)
-            {
-                var slot = next;
-
-                // A crash between these steps must never find the manifest naming a half-replaced slot.
-                if (valid[slot])
-                {
-                    valid[slot] = false;
-                    WriteAtomic(ManifestPath, Utf8.GetBytes(BuildManifest()));
-                }
-
-                WriteAtomic(FramePath(slot), jpeg);
-
-                valid[slot] = true;
-                timestamps[slot] = timestampUtc;
-                width = frameWidth;
-                height = frameHeight;
-                next = (slot + 1) % FrameCount;
-
-                WriteAtomic(ManifestPath, Utf8.GetBytes(BuildManifest()));
-            }
-        }
-
-        public List<string> CurrentPaths()
-        {
-            var paths = new List<string>();
-
-            lock (gate)
-            {
-                foreach (var slot in ValidSlotsOldestFirst())
-                {
-                    paths.Add(FramePath(slot));
-                }
-
-                if (paths.Count > 0)
-                {
-                    paths.Insert(0, ManifestPath);
-                }
-            }
-
-            return paths;
-        }
-
-        public List<string> CopyTo(string destinationDirectory)
-        {
-            var copies = new List<string>();
-
-            lock (gate)
-            {
-                var frames = new List<string>();
-
-                foreach (var slot in ValidSlotsOldestFirst().ToList())
-                {
-                    var destination = Path.Combine(destinationDirectory, FrameFileName(slot));
-                    try
+                    replaySink.Attach(Pointer, Size);
+                    for (var slot = 0; slot < SlotCount; slot++)
                     {
-                        if (frames.Count == 0)
+                        if (lengths[slot] > 0)
                         {
-                            System.IO.Directory.CreateDirectory(destinationDirectory);
+                            replaySink.FrameWritten(Pointer, dataOffset + slot * SlotCapacity, lengths[slot], Bsr1.DirectoryOffset + Bsr1.DirectoryEntrySize * slot);
                         }
-
-                        File.Copy(FramePath(slot), destination, true);
-                        frames.Add(destination);
-                    }
-                    catch (IOException)
-                    {
-                        valid[slot] = false;
-                    }
-                    catch (UnauthorizedAccessException)
-                    {
-                        valid[slot] = false;
                     }
                 }
 
-                if (frames.Count == 0)
-                {
-                    return copies;
-                }
-
-                var manifest = Path.Combine(destinationDirectory, ManifestFileName);
-                File.WriteAllText(manifest, BuildManifest(), new UTF8Encoding(false));
-                copies.Add(manifest);
-                copies.AddRange(frames);
+                sink = replaySink;
             }
-
-            return copies;
         }
 
-        internal string BuildManifest()
+        public bool Write(byte[] jpeg, int width, int height, DateTime captureTimeUtc)
         {
+            if (jpeg == null || jpeg.Length == 0 || jpeg.Length > SlotCapacity)
+            {
+                return false;
+            }
+
             lock (gate)
             {
-                var json = new StringBuilder();
-                json.Append("{\"version\":1,\"sdk\":\"").Append(Sdk)
-                    .Append("\",\"intervalMs\":").Append(IntervalMs.ToString(CultureInfo.InvariantCulture))
-                    .Append(",\"width\":").Append(width.ToString(CultureInfo.InvariantCulture))
-                    .Append(",\"height\":").Append(height.ToString(CultureInfo.InvariantCulture))
-                    .Append(",\"frames\":[");
+                var k = frameNumber + 1;
+                var slot = (int)((k - 1) % (uint)SlotCount);
+                var entry = Bsr1.DirectoryOffset + Bsr1.DirectoryEntrySize * slot;
+                var slotOffset = dataOffset + slot * SlotCapacity;
+                var previousLength = lengths[slot];
 
-                var first = true;
-                foreach (var slot in ValidSlotsOldestFirst())
+                Marshal.WriteInt32(Pointer, entry, unchecked((int)(2 * k - 1)));
+                Thread.MemoryBarrier();
+
+                Marshal.Copy(jpeg, 0, Pointer + slotOffset, jpeg.Length);
+                if (previousLength > jpeg.Length)
                 {
-                    if (!first)
-                    {
-                        json.Append(',');
-                    }
-
-                    first = false;
-                    json.Append("{\"file\":\"").Append(FrameFileName(slot))
-                        .Append("\",\"timestamp\":\"").Append(FormatTimestamp(timestamps[slot]))
-                        .Append("\"}");
+                    Marshal.Copy(zeros, 0, Pointer + slotOffset + jpeg.Length, previousLength - jpeg.Length);
                 }
 
-                json.Append("]}");
-                return json.ToString();
+                Marshal.WriteInt32(Pointer, entry + 4, jpeg.Length);
+                Marshal.WriteInt32(Pointer, entry + 8, unchecked((int)Bsr1.Crc32(jpeg, 0, jpeg.Length)));
+                Marshal.WriteInt16(Pointer, entry + 12, unchecked((short)Math.Min(width, ushort.MaxValue)));
+                Marshal.WriteInt16(Pointer, entry + 14, unchecked((short)Math.Min(height, ushort.MaxValue)));
+                Marshal.WriteInt64(Pointer, entry + 16, Bsr1.ToUnixMicroseconds(captureTimeUtc));
+
+                Thread.MemoryBarrier();
+                Marshal.WriteInt32(Pointer, entry, unchecked((int)(2 * k)));
+
+                frameNumber = k;
+                lengths[slot] = jpeg.Length;
+
+                sink?.FrameWritten(Pointer, slotOffset, Math.Max(previousLength, jpeg.Length), entry);
             }
+
+            return true;
         }
 
-        internal static string FormatTimestamp(DateTime timestamp)
+        public byte[] Snapshot(bool markInProcess = true)
         {
-            return timestamp.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+            var copy = new byte[Size];
+
+            lock (gate)
+            {
+                Marshal.Copy(Pointer, copy, 0, Size);
+            }
+
+            if (markInProcess)
+            {
+                Bsr1.WriteUInt32(copy, Bsr1.FlagsOffset, Bsr1.FlagInProcess);
+                Bsr1.SealHeader(copy);
+            }
+
+            return copy;
         }
 
-        private IEnumerable<int> ValidSlotsOldestFirst()
-        {
-            for (var i = 0; i < FrameCount; i++)
-            {
-                var slot = (next + i) % FrameCount;
-                if (valid[slot])
-                {
-                    yield return slot;
-                }
-            }
-        }
-
-        private static void WriteAtomic(string path, byte[] contents)
-        {
-            var temp = path + TempSuffix;
-            File.WriteAllBytes(temp, contents);
-
-            if (File.Exists(path))
-            {
-                File.Replace(temp, path, null);
-            }
-            else
-            {
-                File.Move(temp, path);
-            }
-        }
-
-        private static void DeleteIfExists(string path)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
     }
 }

@@ -1,0 +1,60 @@
+{
+  "description": "N=5, C=8 KiB, interval 250 ms, 13 frames: oldest is frame 9 in slot 3.",
+  "valid": true,
+  "header": {
+    "slotCount": 5,
+    "slotCapacity": 8192,
+    "intervalMs": 250,
+    "maxWidth": 640,
+    "maxHeight": 360,
+    "sdk": "unity",
+    "sdkVersion": "1.2.3",
+    "contentType": 1,
+    "sessionStartMicros": 1796688000000000,
+    "dataOffset": 4096,
+    "totalSize": 45056
+  },
+  "frames": [
+    {
+      "seq": 18,
+      "slot": 3,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688002250250
+    },
+    {
+      "seq": 20,
+      "slot": 4,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688002500250
+    },
+    {
+      "seq": 22,
+      "slot": 0,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688002750250
+    },
+    {
+      "seq": 24,
+      "slot": 1,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688003000250
+    },
+    {
+      "seq": 26,
+      "slot": 2,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688003250250
+    }
+  ],
+  "invalidSlots": 0
+}

@@ -1,5 +1,6 @@
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
+using BugSplatUnity.Runtime.Replay;
 using System;
 using System.Collections;
 using System.IO;
@@ -22,7 +23,7 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal IReportUploadGuardService reportUploadGuardService;
 
-        internal Func<string, IReadOnlyList<string>> copySessionReplayFiles;
+        internal Func<byte[]> sessionReplaySnapshot;
 
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
@@ -245,16 +246,16 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
-            var copyReplay = copySessionReplayFiles;
-            var replayDirectory = copyReplay != null
+            var snapshot = sessionReplaySnapshot;
+            var replayDirectory = snapshot != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
             var task = Task.Run(
                 async () =>
                 {
-                    if (copyReplay != null)
+                    if (snapshot != null)
                     {
-                        AddSessionReplayAttachments(copyReplay, replayDirectory, options);
+                        AddSessionReplayAttachment(snapshot, replayDirectory, options);
                     }
 
                     var result = await exceptionClient.Post(stackTrace, options);
@@ -300,14 +301,21 @@ namespace BugSplatUnity.Runtime.Reporter
             }
         }
 
-        internal static void AddSessionReplayAttachments(Func<string, IReadOnlyList<string>> copySessionReplayFiles, string directory, IReportPostOptions options)
+        // The upload client only zips files, so the in-memory ring is written out once, at send time.
+        internal static void AddSessionReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
         {
             try
             {
-                foreach (var path in copySessionReplayFiles(directory))
+                var blob = snapshot();
+                if (blob == null)
                 {
-                    options.AdditionalAttachments.Add(new FileInfo(path));
+                    return;
                 }
+
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, Bsr1.FileName);
+                File.WriteAllBytes(path, blob);
+                options.AdditionalAttachments.Add(new FileInfo(path));
             }
             catch (Exception ex)
             {

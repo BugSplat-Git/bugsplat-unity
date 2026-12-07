@@ -83,14 +83,17 @@ namespace BugSplatUnity.Runtime.Client
 		public List<string> PersistentDataFileAttachmentPaths;
 
 		[Header("Session Replay")]
-		[Tooltip("Keep the last few seconds of low frame rate screenshots on disk and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. Call BugSplat.Instance.PauseSessionReplay() while a screen shows private information. Not available on WebGL, in batch mode, or on devices without asynchronous GPU readback.")]
+		[Tooltip("Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. Call BugSplat.Instance.PauseSessionReplay() while a screen shows private information. Not available on WebGL, in batch mode, or on devices without asynchronous GPU readback.")]
 		public bool CaptureSessionReplay;
 
 		[Tooltip("Milliseconds between session replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
 		public int SessionReplayIntervalMs = 1000;
 
-		[Tooltip("How many session replay frames to keep. Defaults to 20. Between 1 and 100. On Windows with native crash reporting, Player.log, your persistent data attachments, the manifest and the frames must fit in the native reporter's 24 attachments, so fewer frames are kept when they don't.")]
+		[Tooltip("How many session replay frames to keep. Defaults to 20. Between 1 and 120.")]
 		public int SessionReplayFrameCount = 20;
+
+		[Tooltip("Room for one session replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB.")]
+		public int SessionReplaySlotCapacityKB = 96;
 
 		[Tooltip("Longest edge of a session replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
 		public int SessionReplayMaxSize = 640;

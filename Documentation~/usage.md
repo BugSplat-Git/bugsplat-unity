@@ -136,9 +136,9 @@ Two things are worth knowing about the timing. The runtime raises this event onl
 
 ## Session Replay
 
-Session replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots on disk: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
+Session replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
 
-It is off by default. Check **Capture Session Replay** on your `BugSplatOptions` asset to turn it on, and change **Session Replay Interval Ms**, **Session Replay Frame Count** (up to 100) and **Session Replay Max Size** if the defaults don't suit your game.
+It is off by default. Check **Capture Session Replay** on your `BugSplatOptions` asset to turn it on, and change **Session Replay Interval Ms**, **Session Replay Frame Count** (up to 120), **Session Replay Slot Capacity KB** and **Session Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
 
 Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
 
@@ -147,32 +147,31 @@ void OnEnable() => BugSplat.Instance?.PauseSessionReplay();
 void OnDisable() => BugSplat.Instance?.ResumeSessionReplay();
 ```
 
-Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding and file writes run on a background thread. It runs on any player target that supports asynchronous GPU readback and has a writable directory. It turns itself off, with one line in the log, where that isn't true: on WebGL, in batch mode, and on devices without asynchronous GPU readback. It also runs in play mode in the editor. Session replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
+Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding runs on a background thread. A frame larger than its slot is encoded again at lower quality, and skipped if it still doesn't fit. It runs on any player target that supports asynchronous GPU readback. It turns itself off, with one line in the log, where that isn't true: on WebGL, in batch mode, and on devices without asynchronous GPU readback. It also runs in play mode in the editor. Session replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
 
-### Files
-
-The frames are a ring of fixed file names, `bugsplat-replay-00.jpg` to `bugsplat-replay-19.jpg` (one per frame kept), next to a manifest, `bugsplat-replay.json`, which lists the frames that hold a valid image, oldest first, with the UTC time each was captured. They are kept in `bugsplat-replay` under `Application.persistentDataPath`. Every file is attached to a report under its own name.
+### Reports
 
 | Report | Frames attached |
 | --- | --- |
-| C# exceptions and `Post(exception)` | Yes, a copy of the frames captured so far this run |
-| Windows native crashes and hangs | Yes, read when the crash happens. The native reporter takes at most 24 attachments, so fewer frames are kept if `Player.log` and your own files leave no room for all of them; see `SessionReplayFrameCount` in [API](api.md#bugsplat-options) |
+| C# exceptions and `Post(exception)` | Yes, copied from memory when the report is sent |
+| Windows native crashes and hangs | Yes, read when the crash happens. Takes one of the native reporter's 24 attachments; when `Player.log` and your own files use all 24, native reports go without frames and a warning says so |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's frames, read when the report is prepared at the next launch |
 | Android native crashes, Android 8 to 11 | Yes, read when the crash happens |
-| Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch. Capture waits 5 seconds after launch so those frames are read before they are replaced |
+| Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch |
 | Android ANRs, `PostFeedback`, `Post(FileInfo minidump)` | No |
 
-At startup, once the native crash reporter has picked up the previous run's frames, BugSplat deletes them, so a report from this run never carries frames from an earlier one.
+Native crash reporters read a file, so when one is on, BugSplat also keeps `bugsplat-replay.bsr` in `Application.persistentDataPath` up to date: each new frame is written into its place in that one file. With no native crash reporter, nothing is written to disk.
+
+At startup, once the native crash reporter has had the previous run's file, BugSplat replaces it with an empty one, so a report from this run never carries frames from an earlier one. On Windows and on Android 8 to 11 that happens straight away, because those reporters read the file at crash time. On macOS and iOS it also happens straight away, because the reporter reads a pending report's attachments while BugSplat initializes. On Android 12 and later the previous run's report is prepared on a background thread after launch, so the file is left alone for the first 5 seconds; frames captured meanwhile are kept in memory and written out after that. A native crash in those first 5 seconds is reported with the previous run's frames.
 
 ### For add-on packages
 
-A package that reports crashes another way can attach the same files:
+A package that reports crashes another way can attach the same frames:
 
-- `BugSplat.SessionReplayDirectoryOverride`: set before BugSplat initializes to keep the frames in a different writable directory.
-- `bugsplat.SessionReplayDirectory`: the directory in use, or null when session replay is off.
-- `bugsplat.GetSessionReplayFixedPaths()`: the manifest and every frame slot, for a crash handler that names its attachments ahead of time.
-- `bugsplat.GetSessionReplayFiles()`: the manifest and the frames that hold an image now, oldest first.
-- `bugsplat.CopySessionReplayFiles(directory)`: a consistent copy of those files, for an upload that reads them later.
+- `bugsplat.SessionReplayBuffer` and `bugsplat.SessionReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped.
+- `bugsplat.GetSessionReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
+- `bugsplat.SessionReplayFilePath`: the file native crash reports attach, or null when there is none.
+- `BugSplat.SessionReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
 
 ## Windows Crashes
 
