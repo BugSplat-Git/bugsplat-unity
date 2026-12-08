@@ -1,5 +1,7 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Native;
+using BugSplatUnity.Runtime.Replay;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Util;
@@ -14,6 +16,7 @@ using UnityEngine;
 
 [assembly: InternalsVisibleTo("BugSplat.Unity.RuntimeTests")]
 [assembly: InternalsVisibleTo("BugSplat.Unity.Editor")]
+[assembly: InternalsVisibleTo("BugSplat.Unity.EditorTests")]
 namespace BugSplatUnity
 {
     /// <summary>
@@ -243,6 +246,123 @@ namespace BugSplatUnity
             StringComparison.Ordinal;
 #endif
 
+        /// <summary>
+        /// Kept so code written for earlier versions compiles. bugsplat-native keeps the replay frames in memory and
+        /// writes no file, so this setting has no effect.
+        /// </summary>
+        public static string ReplayDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// True when replay is configured and supported here, so frames are being kept and attached to reports.
+        /// See CaptureReplay on BugSplatOptions.
+        /// </summary>
+        public bool ReplayEnabled => replay != null;
+
+        /// <summary>
+        /// True while replay capture is paused with PauseReplay.
+        /// </summary>
+        public bool ReplayPaused => replay?.Paused ?? false;
+
+        /// <summary>
+        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames, in the
+        /// native memory bugsplat-native writes. A crash handler can copy ReplayBufferSize bytes from here raw at
+        /// any time; the format rejects a frame torn by a write in progress. Read it when you copy, not earlier: the
+        /// memory is never freed, but a new recording moves the frames elsewhere. IntPtr.Zero when replay is off.
+        /// </summary>
+        public IntPtr ReplayBuffer => replay != null ? NativeRings.Buffer(true, out _) : IntPtr.Zero;
+
+        /// <summary>
+        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
+        /// </summary>
+        public int ReplayBufferSize
+        {
+            get
+            {
+                if (replay == null)
+                {
+                    return 0;
+                }
+
+                NativeRings.Buffer(true, out var size);
+                return size;
+            }
+        }
+
+        /// <summary>
+        /// Null: bugsplat-native reads the frames from memory, so no file is kept.
+        /// </summary>
+        public string ReplayFilePath => null;
+
+        /// <summary>
+        /// Stop capturing replay frames, for example while a screen shows chat, account or payment details. Frames
+        /// already captured are kept. Safe to call from any thread, and a no-op when replay is off.
+        /// </summary>
+        public void PauseReplay()
+        {
+            replay?.Pause();
+        }
+
+        /// <summary>
+        /// Resume replay capture after PauseReplay.
+        /// </summary>
+        public void ResumeReplay()
+        {
+            replay?.Resume();
+        }
+
+        /// <summary>
+        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// when replay is off. Safe to call from any thread.
+        /// </summary>
+        public byte[] GetReplaySnapshot()
+        {
+            return replay != null ? NativeRings.Snapshot(true) : null;
+        }
+
+        internal ReplayCapture replay;
+
+        /// <summary>
+        /// Kept so code written for earlier versions compiles. bugsplat-native keeps breadcrumbs in memory and writes
+        /// no file, so this setting has no effect.
+        /// </summary>
+        public static string BreadcrumbsDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// The start of the breadcrumbs buffer: one bugsplat-breadcrumbs.bsb blob holding the most recent breadcrumbs
+        /// and log messages, in native memory that never moves and is never freed while the process runs. A crash
+        /// handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format rejects an entry torn
+        /// by a write in progress. IntPtr.Zero when breadcrumbs are off.
+        /// </summary>
+        public IntPtr BreadcrumbsBuffer => NativeRings.Buffer(false, out _);
+
+        /// <summary>
+        /// The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
+        /// </summary>
+        public int BreadcrumbsBufferSize
+        {
+            get
+            {
+                NativeRings.Buffer(false, out var size);
+                return size;
+            }
+        }
+
+        /// <summary>
+        /// Null: bugsplat-native reads the breadcrumbs from memory, so no file is kept.
+        /// </summary>
+        public string BreadcrumbsFilePath => null;
+
+        /// <summary>
+        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as bugsplat-breadcrumbs.bsb, or null
+        /// when breadcrumbs are off or none have been added. Safe to call from any thread.
+        /// </summary>
+        public byte[] GetBreadcrumbsSnapshot()
+        {
+            return NativeRings.Snapshot(false);
+        }
+
+        internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
+
         private IClientSettingsRepository clientSettings;
         internal IExceptionReporter exceptionReporter;
         internal IDotNetStandardFeedbackClient feedbackClient;
@@ -374,6 +494,8 @@ namespace BugSplatUnity
                 }
             }
 
+            NativeRings.Started(nativeCrashReportingEnabled, NativeSettings.Breadcrumbs);
+
             UseDotNetHandler(database, application, version, capturePlayerLog);
         }
 
@@ -473,7 +595,11 @@ namespace BugSplatUnity
                 HangPolicy = options.HangPolicy,
                 OpenSupportUrl = options.OpenSupportUrl,
                 ManagedReportFormat = options.ManagedReportFormat,
+                Breadcrumbs = options.CaptureBreadcrumbs,
             };
+
+            var breadcrumbSettings = BreadcrumbSettings.From(options);
+            breadcrumbSettings.Apply();
 
             var bugSplat = new BugSplat(
                 options.Database,
@@ -526,7 +652,50 @@ namespace BugSplatUnity
                 }
             }
 
+            bugSplat.breadcrumbSettings = breadcrumbSettings;
+            bugSplat.UseReplay(CreateReplay(options));
+
             return bugSplat;
+        }
+
+        internal delegate bool ReplaySupportCheck(out string reason);
+
+        internal static ReplaySupportCheck IsReplaySupported = ReplayCapture.IsSupported;
+
+        private static ReplayCapture CreateReplay(BugSplatOptions options)
+        {
+            if (!options.CaptureReplay)
+            {
+                return null;
+            }
+
+            if (!IsReplaySupported(out var reason))
+            {
+                Debug.Log($"BugSplat info: replay is off because {reason}.");
+                return null;
+            }
+
+            return new ReplayCapture(new ReplaySettings(
+                options.ReplayIntervalMs,
+                options.ReplayFrameCount,
+                options.ReplaySlotCapacityKB,
+                options.ReplayMaxSize));
+        }
+
+        internal void UseReplay(ReplayCapture capture)
+        {
+            if (capture == null)
+            {
+                return;
+            }
+
+            if (!capture.Begin(out var reason))
+            {
+                Debug.Log($"BugSplat info: replay is off because {reason}.");
+                return;
+            }
+
+            replay = capture;
         }
 
         /// <summary>
