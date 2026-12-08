@@ -475,9 +475,10 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.IsNull(sut.BreadcrumbsFilePath);
         }
 
-        [TestCase(24, 23, true)]
-        [TestCase(24, 24, false)]
-        public void FitNativeSink_ShouldNeedOneFreeAttachmentForTheBreadcrumbsFile(int limit, int otherAttachments, bool kept)
+        [TestCase(true, 23, true)]
+        [TestCase(true, 24, false)]
+        [TestCase(false, 40, true)]
+        public void FitNativeSink_ShouldNeedOneFreeAttachmentForTheBreadcrumbsFile(bool reporterOn, int otherAttachments, bool kept)
         {
             if (!kept)
             {
@@ -486,7 +487,21 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             var sink = BugSplat.CreateBreadcrumbFileSink(directory);
 
-            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, limit, otherAttachments, "breadcrumbs"));
+            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, BugSplat.NativeAttachmentLimit(reporterOn), otherAttachments, "breadcrumbs"));
+        }
+
+        [Test]
+        public void CreateBreadcrumbFileSink_ShouldUseTheDirectoryOverride()
+        {
+            BugSplat.BreadcrumbsDirectoryOverride = directory;
+            try
+            {
+                Assert.AreEqual(Path.GetFullPath(Path.Combine(directory, Bsb1.FileName)), BugSplat.CreateBreadcrumbFileSink().AttachmentPath);
+            }
+            finally
+            {
+                BugSplat.BreadcrumbsDirectoryOverride = null;
+            }
         }
 
         [Test]

@@ -181,12 +181,13 @@ Adding a breadcrumb or capturing a log message takes a few microseconds and allo
 | --- | --- |
 | C# exceptions, `Post(exception)` and `PostFeedback` | Yes, copied from memory when the report is sent |
 | Windows native crashes and hangs | Yes, read when the crash happens. Takes one of the native reporter's 24 attachments |
+| Xbox native crashes | Yes, read when the crash happens, with the same 24 attachment limit as Windows |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's breadcrumbs, read when the report is prepared at the next launch |
 | Android native crashes | Yes. On Android 12 and later, the crashed run's breadcrumbs are read at the next launch |
 | WebGL exceptions and WebAssembly crashes | Yes |
 | Android ANRs, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat keeps `bugsplat-breadcrumbs.bsb` in `Application.persistentDataPath` up to date the same way it keeps the [replay](#replay) file, including the 5 second wait on Android 12 and later. The file is mapped into memory, so adding a breadcrumb does not write to disk. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
+Native crash reporters read a file, so when one is on, BugSplat keeps `bugsplat-breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file, including the 5 second wait on Android 12 and later. The file is mapped into memory, so adding a breadcrumb does not write to disk. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
 
 ### For add-on packages
 

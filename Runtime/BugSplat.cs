@@ -319,7 +319,8 @@ namespace BugSplatUnity
         /// <summary>
         /// The directory for the breadcrumbs file that native crash reporters read, for every client created after
         /// it is set. Null, the default, means Application.persistentDataPath, or Application.temporaryCachePath
-        /// when there is no persistent data path. Nothing is written there unless a native crash reporter is on.
+        /// when there is no persistent data path; on Xbox the order is reversed. Nothing is written there unless a
+        /// native crash reporter is on.
         /// </summary>
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
@@ -994,6 +995,8 @@ namespace BugSplatUnity
             return null;
 #elif UNITY_STANDALONE_WIN
             return options.UseNativeCrashReportingForWindows ? CreateBreadcrumbFileSink() : null;
+#elif UNITY_GAMECORE
+            return options.UseNativeCrashReportingForXbox ? CreateBreadcrumbFileSink() : null;
 #elif UNITY_STANDALONE_OSX
             return options.UseNativeCrashReportingForMac ? CreateBreadcrumbFileSink() : null;
 #elif UNITY_IOS
@@ -1009,18 +1012,9 @@ namespace BugSplatUnity
 
         internal static IReplaySink CreateBreadcrumbFileSink(string directoryOverride = null)
         {
-            var root = directoryOverride ?? BreadcrumbsDirectoryOverride;
-            if (string.IsNullOrEmpty(root))
-            {
-                root = Application.persistentDataPath;
-            }
-
-            if (string.IsNullOrEmpty(root))
-            {
-                root = Application.temporaryCachePath;
-            }
-
-            return string.IsNullOrEmpty(root) ? null : new BreadcrumbFileSink(Path.GetFullPath(Path.Combine(root, Bsb1.FileName)));
+            var root = ReplayCapture.FileSinkDirectory(directoryOverride ?? BreadcrumbsDirectoryOverride,
+                Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
+            return root == null ? null : new BreadcrumbFileSink(Path.GetFullPath(Path.Combine(root, Bsb1.FileName)));
         }
 
         internal void UseBreadcrumbs(BreadcrumbSettings settings, IReplaySink nativeSink)
