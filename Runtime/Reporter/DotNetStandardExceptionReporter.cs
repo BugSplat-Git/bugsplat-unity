@@ -1,5 +1,6 @@
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
+using BugSplatUnity.Runtime.Replay;
 using System;
 using System.Collections;
 using System.IO;
@@ -21,6 +22,8 @@ namespace BugSplatUnity.Runtime.Reporter
         private IDotNetStandardExceptionClient exceptionClient;
 
         internal IReportUploadGuardService reportUploadGuardService;
+
+        internal Func<byte[]> replaySnapshot;
 
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
@@ -243,9 +246,18 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
+            var snapshot = replaySnapshot;
+            var replayDirectory = snapshot != null
+                ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
+                : null;
             var task = Task.Run(
                 async () =>
                 {
+                    if (snapshot != null)
+                    {
+                        AddReplayAttachment(snapshot, replayDirectory, options);
+                    }
+
                     var result = await exceptionClient.Post(stackTrace, options);
                     var contents = await result.Content.ReadAsStringAsync();
                     return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
@@ -258,6 +270,7 @@ namespace BugSplatUnity.Runtime.Reporter
             }
 
             DeleteTempFiles(tempFiles);
+            DeleteTempDirectory(replayDirectory);
 
             try
             {
@@ -285,6 +298,43 @@ namespace BugSplatUnity.Runtime.Reporter
                     Exception = stackTrace,
                     Message = $"BugSplat upload failed with exception: {ex}",
                 });
+            }
+        }
+
+        // The upload client only zips files, so the in-memory ring is written out once, at send time.
+        internal static void AddReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
+        {
+            try
+            {
+                var blob = snapshot();
+                if (blob == null)
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, Bsr1.FileName);
+                File.WriteAllBytes(path, blob);
+                options.AdditionalAttachments.Add(new FileInfo(path));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not attach replay frames: {ex.Message}");
+            }
+        }
+
+        private static void DeleteTempDirectory(string directory)
+        {
+            try
+            {
+                if (directory != null && Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not delete {directory}: {ex.Message}");
             }
         }
 

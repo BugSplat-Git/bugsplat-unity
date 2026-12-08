@@ -82,6 +82,22 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Paths to files, relative to Application.persistentDataPath, to attach to managed reports, and to native crash reports where native crash reporting is enabled. Entries that are not relative are skipped with a warning.")]
 		public List<string> PersistentDataFileAttachmentPaths;
 
+		[Header("Replay")]
+		[Tooltip("Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. Call BugSplat.Instance.PauseReplay() while a screen shows private information. Not available on WebGL, in batch mode, or on devices without asynchronous GPU readback.")]
+		public bool CaptureReplay;
+
+		[Tooltip("Milliseconds between replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
+		public int ReplayIntervalMs = 1000;
+
+		[Tooltip("How many replay frames to keep. Defaults to 20. Between 1 and 120.")]
+		public int ReplayFrameCount = 20;
+
+		[Tooltip("Room for one replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB.")]
+		public int ReplaySlotCapacityKB = 96;
+
+		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
+		public int ReplayMaxSize = 640;
+
 		[Header("Symbol Upload")]
 		[Tooltip("Minutes the post-build symbol upload may run before it is stopped and reported as failed. Defaults to 30, room for gigabytes of .pdb files on a slow uplink while still ending a stalled upload - a network outage, or security software holding the uploader - well inside a typical CI job limit. 0 waits indefinitely. Applies to every platform the editor uploads symbols for.")]
 		public int SymbolUploadTimeoutMinutes = 30;

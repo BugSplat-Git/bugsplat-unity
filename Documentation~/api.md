@@ -58,6 +58,11 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | CaptureScreenshots | Should BugSplat a screenshot and upload it when Post is called |
 | PostExceptionsInEditor | Should BugSplat upload exceptions when in editor. Defaults to false so play mode exceptions stay out of your database |
 | PersistentDataFileAttachmentPaths |  Paths to files (relative to Application.persistentDataPath) to attach to managed reports, and to native crash reports on platforms where native crash reporting is enabled |
+| CaptureReplay | Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. `false` by default. See [Replay](usage.md#replay) |
+| ReplayIntervalMs | Milliseconds between replay frames. `1000` by default, minimum `100` |
+| ReplayFrameCount | How many replay frames to keep. `20` by default, between `1` and `120` |
+| ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, then skipped. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
+| ReplayMaxSize | Longest edge of a replay frame in pixels. `640` by default |
 | SymbolUploadTimeoutMinutes | Minutes a post-build symbol upload may run before it is stopped and reported as failed. `30` by default; `0` waits indefinitely. See [Timeouts and Failures](symbol-upload.md#timeouts-and-failures) |
 | FailBuildOnSymbolUploadError | Fail the build when a post-build symbol upload fails or times out. `false` by default, so a failed upload is logged as an error and the build succeeds |
 | UseNativeCrashReportingForWindows | Use native crash reporting library (bugsplat-windows) for Windows builds. Works with both Mono and IL2CPP. On by default |

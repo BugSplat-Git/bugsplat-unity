@@ -1,0 +1,180 @@
+{
+  "description": "Spec defaults N=20, C=96 KiB, 23 frames: oldest is frame 4 in slot 3.",
+  "valid": true,
+  "header": {
+    "slotCount": 20,
+    "slotCapacity": 98304,
+    "intervalMs": 1000,
+    "maxWidth": 640,
+    "maxHeight": 360,
+    "sdk": "unity",
+    "sdkVersion": "1.2.3",
+    "contentType": 1,
+    "sessionStartMicros": 1796688000000000,
+    "dataOffset": 4096,
+    "totalSize": 1970176
+  },
+  "frames": [
+    {
+      "seq": 8,
+      "slot": 3,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688004000250
+    },
+    {
+      "seq": 10,
+      "slot": 4,
+      "length": 255,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688005000250
+    },
+    {
+      "seq": 12,
+      "slot": 5,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688006000250
+    },
+    {
+      "seq": 14,
+      "slot": 6,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688007000250
+    },
+    {
+      "seq": 16,
+      "slot": 7,
+      "length": 255,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688008000250
+    },
+    {
+      "seq": 18,
+      "slot": 8,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688009000250
+    },
+    {
+      "seq": 20,
+      "slot": 9,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688010000250
+    },
+    {
+      "seq": 22,
+      "slot": 10,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688011000250
+    },
+    {
+      "seq": 24,
+      "slot": 11,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688012000250
+    },
+    {
+      "seq": 26,
+      "slot": 12,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688013000250
+    },
+    {
+      "seq": 28,
+      "slot": 13,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688014000250
+    },
+    {
+      "seq": 30,
+      "slot": 14,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688015000250
+    },
+    {
+      "seq": 32,
+      "slot": 15,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688016000250
+    },
+    {
+      "seq": 34,
+      "slot": 16,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688017000250
+    },
+    {
+      "seq": 36,
+      "slot": 17,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688018000250
+    },
+    {
+      "seq": 38,
+      "slot": 18,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688019000250
+    },
+    {
+      "seq": 40,
+      "slot": 19,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688020000250
+    },
+    {
+      "seq": 42,
+      "slot": 0,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688021000250
+    },
+    {
+      "seq": 44,
+      "slot": 1,
+      "length": 258,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688022000250
+    },
+    {
+      "seq": 46,
+      "slot": 2,
+      "length": 256,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688023000250
+    }
+  ],
+  "invalidSlots": 0
+}

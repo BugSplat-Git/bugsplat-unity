@@ -1,4 +1,5 @@
 using BugSplatUnity.Runtime.Client;
+using BugSplatUnity.Runtime.Replay;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Util;
@@ -243,6 +244,76 @@ namespace BugSplatUnity
             StringComparison.Ordinal;
 #endif
 
+        /// <summary>
+        /// The directory for the replay file that native crash reporters read, for every client created
+        /// after it is set. Set it before BugSplat initializes (from a RuntimeInitializeOnLoadMethod with
+        /// AfterAssembliesLoaded, for example) when the player needs it in a particular writable location. Null,
+        /// the default, means Application.persistentDataPath, or Application.temporaryCachePath when there is no
+        /// persistent data path; on Xbox the order is reversed. Nothing is written there unless a native crash
+        /// reporter is on.
+        /// </summary>
+        public static string ReplayDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// True when replay is configured and supported here, so frames are being kept and attached
+        /// to reports. See CaptureReplay on BugSplatOptions.
+        /// </summary>
+        public bool ReplayEnabled => replay != null;
+
+        /// <summary>
+        /// True while replay capture is paused with PauseReplay.
+        /// </summary>
+        public bool ReplayPaused => replay?.Paused ?? false;
+
+        /// <summary>
+        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
+        /// in native memory that never moves and is never freed while the process runs. A crash handler can copy
+        /// ReplayBufferSize bytes from here raw at any time; the format rejects a frame torn by a write in
+        /// progress. IntPtr.Zero when replay is off.
+        /// </summary>
+        public IntPtr ReplayBuffer => replay?.Ring.Pointer ?? IntPtr.Zero;
+
+        /// <summary>
+        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
+        /// </summary>
+        public int ReplayBufferSize => replay?.Ring.Size ?? 0;
+
+        /// <summary>
+        /// The file native crash reports attach, kept in step with ReplayBuffer, or null when no native
+        /// crash reporter needs one.
+        /// </summary>
+        public string ReplayFilePath => nativeReplaySinkPath;
+
+        /// <summary>
+        /// Stop capturing replay frames, for example while a screen shows chat, account or payment
+        /// details. Frames already captured are kept. Safe to call from any thread, and a no-op when session
+        /// replay is off.
+        /// </summary>
+        public void PauseReplay()
+        {
+            replay?.Pause();
+        }
+
+        /// <summary>
+        /// Resume replay capture after PauseReplay.
+        /// </summary>
+        public void ResumeReplay()
+        {
+            replay?.Resume();
+        }
+
+        /// <summary>
+        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// when replay is off. Safe to call from any thread.
+        /// </summary>
+        public byte[] GetReplaySnapshot()
+        {
+            return replay?.Ring.Snapshot();
+        }
+
+        internal ReplayCapture replay;
+        private string nativeReplaySinkPath;
+
         private IClientSettingsRepository clientSettings;
         internal IExceptionReporter exceptionReporter;
         internal IDotNetStandardFeedbackClient feedbackClient;
@@ -408,6 +479,10 @@ namespace BugSplatUnity
                 {
                     nativeCrashReportingEnabled = true;
 
+                    // Ahead of the seeded files: the native list is capped, and replay frames come last
+                    // so they are what is lost if it fills, not Player.log.
+                    SetNativePlayerLogAttachment(capturePlayerLog);
+
                     // Windows captures attachments at crash time, so after init is early enough.
                     foreach (var path in seededNativeAttachments)
                     {
@@ -432,8 +507,6 @@ namespace BugSplatUnity
 #if UNITY_STANDALONE_WIN
                     RouteCoreClrFatalErrorsToBugSplat();
 #endif
-
-                    SetNativePlayerLogAttachment(capturePlayerLog);
 
                     BugSplat_PostAllCrashesAsync();
 #if !UNITY_GAMECORE
@@ -666,6 +739,17 @@ namespace BugSplatUnity
                 nativeAttachments.Add(fileInfo.FullName);
             }
 
+            // Registered before the native reporter starts, so a crash reported at the next launch
+            // picks up the file the crashed run left behind.
+            var replay = CreateReplay(options);
+            var nativeReplaySink = replay != null
+                ? FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog))
+                : null;
+            if (nativeReplaySink?.AttachmentPath != null)
+            {
+                nativeAttachments.Add(nativeReplaySink.AttachmentPath);
+            }
+
             var bugSplat = new BugSplat(
                 options.Database,
                 application,
@@ -744,8 +828,150 @@ namespace BugSplatUnity
                 }
             }
 
+            if (replay != null)
+            {
+                bugSplat.UseReplay(replay, nativeReplaySink);
+            }
+
             return bugSplat;
         }
+
+        internal delegate bool ReplaySupportCheck(out string reason);
+
+        internal static ReplaySupportCheck IsReplaySupported = ReplayCapture.IsSupported;
+
+        internal const int WindowsNativeAttachmentLimit = 24;
+
+        private static int? NativeAttachmentLimit(BugSplatOptions options)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForWindows);
+#elif UNITY_GAMECORE && !UNITY_EDITOR
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForXbox);
+#else
+            return null;
+#endif
+        }
+
+        internal static int? NativeAttachmentLimit(bool windowsReporterOn)
+        {
+            return windowsReporterOn ? WindowsNativeAttachmentLimit : (int?)null;
+        }
+
+        private static int CountOtherNativeAttachments(List<string> paths, bool capturePlayerLog)
+        {
+            var distinct = new HashSet<string>(paths, nativeAttachmentPathComparer);
+            var playerLog = NormalizeNativeAttachmentPath(Application.consoleLogPath);
+            if (capturePlayerLog && playerLog != null)
+            {
+                distinct.Add(playerLog);
+            }
+
+            return distinct.Count;
+        }
+
+        private static ReplayCapture CreateReplay(BugSplatOptions options)
+        {
+            if (!options.CaptureReplay)
+            {
+                return null;
+            }
+
+            if (!IsReplaySupported(out var reason))
+            {
+                Debug.Log($"BugSplat info: replay is off because {reason}.");
+                return null;
+            }
+
+            return new ReplayCapture(new ReplaySettings(
+                options.ReplayIntervalMs,
+                options.ReplayFrameCount,
+                options.ReplaySlotCapacityKB,
+                options.ReplayMaxSize));
+        }
+
+        // The single place that decides how native crash reports receive replay. Every bundled native
+        // reporter reads files today; one that can copy process memory returns new ReplayMemorySink(...) here.
+        internal static Func<BugSplatOptions, IReplaySink> CreateNativeReplaySink = DefaultNativeReplaySink;
+
+        private static IReplaySink DefaultNativeReplaySink(BugSplatOptions options)
+        {
+#if UNITY_EDITOR
+            return null;
+#elif UNITY_STANDALONE_WIN
+            return options.UseNativeCrashReportingForWindows ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_GAMECORE
+            return options.UseNativeCrashReportingForXbox ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_STANDALONE_OSX
+            return options.UseNativeCrashReportingForMac ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_IOS
+            return options.UseNativeCrashReportingForIos ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_ANDROID
+            return options.UseNativeCrashReportingForAndroid ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#else
+            return null;
+#endif
+        }
+
+        internal static IReplaySink FitNativeReplaySink(IReplaySink sink, int? nativeAttachmentLimit, int otherNativeAttachments)
+        {
+            if (sink?.AttachmentPath == null || nativeAttachmentLimit == null || otherNativeAttachments < nativeAttachmentLimit)
+            {
+                return sink;
+            }
+
+            Debug.LogWarning($"BugSplat warning: the native crash reporter takes at most {nativeAttachmentLimit} attachments and {otherNativeAttachments} are already in use, so replay is attached to C# exception reports only, not to native crash and hang reports.");
+            return null;
+        }
+
+        internal void UseReplay(ReplayCapture replay, IReplaySink nativeSink)
+        {
+            this.replay = replay;
+            nativeReplaySinkPath = nativeSink?.AttachmentPath;
+
+            if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
+            {
+                dotNetStandardExceptionReporter.replaySnapshot = () => replay.Ring.Snapshot();
+            }
+
+            if (nativeSink == null)
+            {
+                return;
+            }
+
+            replay.PendingSink = nativeSink;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // From Android 12 a native crash uploads at the next launch, on a background thread that
+            // reads the crashed run's file some time after init returns.
+            if (nativeCrashReportingEnabled && AndroidSdkVersion() >= 31 && nativeSink.AttachmentPath != null)
+            {
+                replay.PreviousRunGraceSeconds = 5f;
+            }
+#endif
+
+            // Straight after native start, so a crash before the recorder's first frame can't carry the last run's frames.
+            if (replay.PreviousRunGraceSeconds <= 0 && !replay.TryAttachPendingSink(out var error))
+            {
+                nativeReplaySinkPath = null;
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
+            }
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static int AndroidSdkVersion()
+        {
+            try
+            {
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                return version.GetStatic<int>("SDK_INT");
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+#endif
 
         /// <summary>
         /// Resolves PersistentDataFileAttachmentPaths against persistentDataPath, dropping entries that are
