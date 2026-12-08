@@ -1,0 +1,35 @@
+{
+  "valid": true,
+  "sdk": "native",
+  "sdkVersion": "10.0.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 0,
+  "skippedLanes": 1,
+  "entries": [
+    {
+      "kind": "breadcrumb",
+      "seq": 1,
+      "timeUs": 1796650001000000,
+      "lastTimeUs": 1796650001000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Known lane",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 1,
+      "timeUs": 1796650002000000,
+      "lastTimeUs": 1796650002000000,
+      "repeat": 1,
+      "level": "fatal",
+      "category": "main",
+      "message": "Out of memory",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

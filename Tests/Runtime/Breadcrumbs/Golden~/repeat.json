@@ -1,0 +1,71 @@
+{
+  "valid": true,
+  "sdk": "unreal",
+  "sdkVersion": "1.11.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 0,
+  "skippedLanes": 0,
+  "entries": [
+    {
+      "kind": "breadcrumb",
+      "seq": 1,
+      "timeUs": 1796650000500000,
+      "lastTimeUs": 1796650000900000,
+      "repeat": 2,
+      "level": "info",
+      "category": "ui",
+      "message": "Clicked Retry",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 1,
+      "timeUs": 1796650001000000,
+      "lastTimeUs": 1796650002904000,
+      "repeat": 120,
+      "level": "warning",
+      "category": "LogShaders",
+      "message": "Shader not found",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 2,
+      "timeUs": 1796650003000000,
+      "lastTimeUs": 1796650003000000,
+      "repeat": 1,
+      "level": "error",
+      "category": "LogShaders",
+      "message": "Shader not found",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 3,
+      "timeUs": 1796650003100000,
+      "lastTimeUs": 1796650003100000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogShaders",
+      "message": "Shader not found",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 4,
+      "timeUs": 1796650003200000,
+      "lastTimeUs": 1796650003200000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogShaders",
+      "message": "Shader not found",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

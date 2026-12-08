@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
+using BugSplatUnity.Runtime.Util;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -104,11 +105,11 @@ namespace BugSplatUnity.Runtime.Replay
             }
 
             Volatile.Write(ref busy, 1);
-            var timestamp = DateTime.UtcNow;
+            var timestamp = SessionClock.NowUs();
             AsyncGPUReadback.Request(frameTexture, 0, TextureFormat.RGBA32, request => OnReadback(request, width, height, timestamp));
         }
 
-        private void OnReadback(AsyncGPUReadbackRequest request, int width, int height, DateTime timestamp)
+        private void OnReadback(AsyncGPUReadbackRequest request, int width, int height, long timestamp)
         {
             if (destroyed || request.hasError || replay.Paused)
             {

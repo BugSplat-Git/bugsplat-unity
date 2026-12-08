@@ -60,8 +60,6 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 JsonUtility.FromJson<Expected>(File.ReadAllText(Path.Combine(Directory, name + ".expected.json"))));
         }
 
-        static DateTime FromMicros(long micros) => DateTime.UnixEpoch.AddTicks(micros * 10);
-
         [TestCaseSource(nameof(Vectors))]
         public void Reader_ShouldMatchTheGoldenVector(string name)
         {
@@ -90,16 +88,16 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Array.Reverse(uuid, 6, 2);
             var sut = new ReplayRing(
                 h.slotCount, h.slotCapacity, h.intervalMs, h.maxWidth, h.maxHeight,
-                FromMicros(h.sessionStartMicros), new Guid(uuid), h.sdk, h.sdkVersion);
+                h.sessionStartMicros, new Guid(uuid), h.sdk, h.sdkVersion);
 
             for (var k = 1; k < frames[0].Seq / 2; k++)
             {
-                sut.Write(Encoding.ASCII.GetBytes(new string('x', 300 + k)), 1, 1, DateTime.UtcNow);
+                sut.Write(Encoding.ASCII.GetBytes(new string('x', 300 + k)), 1, 1, 0);
             }
 
             foreach (var frame in frames)
             {
-                sut.Write(frame.Payload, frame.Width, frame.Height, FromMicros(frame.CaptureTimeUs));
+                sut.Write(frame.Payload, frame.Width, frame.Height, frame.CaptureTimeUs);
             }
 
             var raw = new byte[sut.Size];

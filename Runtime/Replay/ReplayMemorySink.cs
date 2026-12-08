@@ -7,19 +7,21 @@ namespace BugSplatUnity.Runtime.Replay
     internal sealed class ReplayMemorySink : IReplaySink
     {
         private readonly AddMemoryAttachment addMemoryAttachment;
+        private readonly string fileName;
 
-        public ReplayMemorySink(AddMemoryAttachment addMemoryAttachment)
+        public ReplayMemorySink(AddMemoryAttachment addMemoryAttachment, string fileName = Bsr1.FileName)
         {
             this.addMemoryAttachment = addMemoryAttachment;
+            this.fileName = fileName;
         }
 
         public string AttachmentPath => null;
 
         public void Attach(IntPtr blob, int size)
         {
-            if (!addMemoryAttachment(Bsr1.FileName, blob, size))
+            if (!addMemoryAttachment(fileName, blob, size))
             {
-                throw new InvalidOperationException("the native crash reporter did not accept the replay buffer");
+                throw new InvalidOperationException($"the native crash reporter did not accept {fileName}");
             }
         }
 

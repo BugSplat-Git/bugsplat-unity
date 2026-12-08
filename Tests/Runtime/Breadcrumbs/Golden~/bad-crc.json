@@ -1,0 +1,65 @@
+{
+  "valid": true,
+  "sdk": "unity",
+  "sdkVersion": "5.2.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 1,
+  "skippedLanes": 0,
+  "entries": [
+    {
+      "kind": "breadcrumb",
+      "seq": 1,
+      "timeUs": 1796650001000000,
+      "lastTimeUs": 1796650001000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "navigation",
+      "message": "Scene loaded",
+      "data": {
+        "scene": "MainMenu"
+      },
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 2,
+      "timeUs": 1796650004200000,
+      "lastTimeUs": 1796650004200000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Opened inventory",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 3,
+      "timeUs": 1796650006300000,
+      "lastTimeUs": 1796650006300000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "store",
+      "message": "Purchase failed ⚠ réseau",
+      "data": {
+        "sku": "gems_100",
+        "price": 4.99,
+        "retry": true
+      },
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 2,
+      "timeUs": 1796650007400000,
+      "lastTimeUs": 1796650007400000,
+      "repeat": 1,
+      "level": "error",
+      "category": "unity",
+      "message": "NullReferenceException: Object reference not set",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

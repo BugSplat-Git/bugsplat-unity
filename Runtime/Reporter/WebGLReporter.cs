@@ -1,4 +1,5 @@
-﻿using BugSplatUnity.Runtime.Client;
+﻿using BugSplatUnity.Runtime.Breadcrumbs;
+using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Util;
 using System;
@@ -37,6 +38,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 yield break;
             }
 
+            BreadcrumbStore.AddReport(logMessage);
+
             var options = new ReportPostOptions
             {
                 Description = clientSettings.Description,
@@ -72,6 +75,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 });
                 yield break;
             }
+
+            BreadcrumbStore.AddReport(ex.GetType().Name, ex.Message);
 
             options = options ?? new ReportPostOptions();
             options.SetNullOrEmptyValues(clientSettings);

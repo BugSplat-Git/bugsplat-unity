@@ -1,0 +1,107 @@
+{
+  "valid": true,
+  "sdk": "unreal",
+  "sdkVersion": "1.11.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 0,
+  "skippedLanes": 0,
+  "entries": [
+    {
+      "kind": "log",
+      "seq": 3,
+      "timeUs": 1796650004500000,
+      "lastTimeUs": 1796650004500000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogTemp",
+      "message": "Warning number 3",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 4,
+      "timeUs": 1796650006000000,
+      "lastTimeUs": 1796650006000000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogTemp",
+      "message": "Warning number 4",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 7,
+      "timeUs": 1796650007000000,
+      "lastTimeUs": 1796650007000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 7",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 5,
+      "timeUs": 1796650007500000,
+      "lastTimeUs": 1796650007500000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogTemp",
+      "message": "Warning number 5",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 8,
+      "timeUs": 1796650008000000,
+      "lastTimeUs": 1796650008000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 8",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 9,
+      "timeUs": 1796650009000000,
+      "lastTimeUs": 1796650009000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 9",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 6,
+      "timeUs": 1796650009000000,
+      "lastTimeUs": 1796650009000000,
+      "repeat": 1,
+      "level": "warning",
+      "category": "LogTemp",
+      "message": "Warning number 6",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 10,
+      "timeUs": 1796650010000000,
+      "lastTimeUs": 1796650010000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 10",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

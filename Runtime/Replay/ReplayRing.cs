@@ -26,7 +26,7 @@ namespace BugSplatUnity.Runtime.Replay
         public int SlotCount { get; }
         public int SlotCapacity { get; }
 
-        public ReplayRing(int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight, DateTime sessionStartUtc, Guid sessionId, string sdk = "unity", string sdkVersion = "")
+        public ReplayRing(int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight, long sessionStartUs, Guid sessionId, string sdk = "unity", string sdkVersion = "")
         {
             if (slotCount < 1 || slotCount > Bsr1.MaxSlots)
             {
@@ -60,7 +60,7 @@ namespace BugSplatUnity.Runtime.Replay
                 Marshal.Copy(zeros, 0, Pointer + offset, Math.Min(zeros.Length, Size - offset));
             }
 
-            var header = Bsr1.BuildHeader(slotCount, slotCapacity, intervalMs, maxWidth, maxHeight, sessionStartUtc, sdk, sdkVersion, sessionId);
+            var header = Bsr1.BuildHeader(slotCount, slotCapacity, intervalMs, maxWidth, maxHeight, sessionStartUs, sdk, sdkVersion, sessionId);
             Marshal.Copy(header, 0, Pointer, header.Length);
         }
 
@@ -96,7 +96,7 @@ namespace BugSplatUnity.Runtime.Replay
             }
         }
 
-        public bool Write(byte[] jpeg, int width, int height, DateTime captureTimeUtc)
+        public bool Write(byte[] jpeg, int width, int height, long captureTimeUs)
         {
             if (jpeg == null || jpeg.Length == 0 || jpeg.Length > SlotCapacity)
             {
@@ -124,7 +124,7 @@ namespace BugSplatUnity.Runtime.Replay
                 Marshal.WriteInt32(Pointer, entry + 8, unchecked((int)Bsr1.Crc32(jpeg, 0, jpeg.Length)));
                 Marshal.WriteInt16(Pointer, entry + 12, unchecked((short)Math.Min(width, ushort.MaxValue)));
                 Marshal.WriteInt16(Pointer, entry + 14, unchecked((short)Math.Min(height, ushort.MaxValue)));
-                Marshal.WriteInt64(Pointer, entry + 16, Bsr1.ToUnixMicroseconds(captureTimeUtc));
+                Marshal.WriteInt64(Pointer, entry + 16, captureTimeUs);
 
                 Thread.MemoryBarrier();
                 Marshal.WriteInt32(Pointer, entry, unchecked((int)(2 * k)));

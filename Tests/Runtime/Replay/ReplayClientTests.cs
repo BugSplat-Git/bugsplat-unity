@@ -2,6 +2,7 @@ using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Replay;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Settings;
+using BugSplatUnity.Runtime.Util;
 using BugSplatUnity.RuntimeTests.Reporter.Fakes;
 using NUnit.Framework;
 using System;
@@ -119,7 +120,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Assert.IsEmpty(result.Frames);
             Assert.AreEqual(sut.ReplayBufferSize, new FileInfo(path).Length);
 
-            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
             Assert.AreEqual(1, Bsr1Reader.Read(File.ReadAllBytes(path)).Frames.Count);
             CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
         }
@@ -213,8 +214,8 @@ namespace BugSplatUnity.RuntimeTests.Replay
             options.CaptureReplay = true;
             options.ReplayFrameCount = 3;
             var bugSplat = BugSplat.CreateFromOptions(options);
-            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
-            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, DateTime.UtcNow);
+            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
+            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, SessionClock.NowUs());
 
             var clientSettings = new WebGLClientSettingsRepository();
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });

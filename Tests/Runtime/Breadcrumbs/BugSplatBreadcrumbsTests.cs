@@ -1,0 +1,563 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
+using BugSplatUnity.Runtime.Client;
+using BugSplatUnity.Runtime.Replay;
+using BugSplatUnity.Runtime.Reporter;
+using BugSplatUnity.Runtime.Settings;
+using BugSplatUnity.Runtime.Util;
+using BugSplatUnity.RuntimeTests.Client.Fakes;
+using BugSplatUnity.RuntimeTests.Replay;
+using BugSplatUnity.RuntimeTests.Reporter.Fakes;
+using NUnit.Framework;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace BugSplatUnity.RuntimeTests.Breadcrumbs
+{
+    public class BugSplatBreadcrumbsTests
+    {
+        BugSplatOptions options;
+        string directory;
+        Func<BugSplatOptions, IReplaySink> originalSink;
+        BugSplat.ReplaySupportCheck originalReplayCheck;
+
+        [SetUp]
+        public void SetUp()
+        {
+            BugSplat.Shutdown();
+            BreadcrumbStore.ResetForTests();
+            options = ScriptableObject.CreateInstance<BugSplatOptions>();
+            options.Database = "database";
+            options.Application = "application";
+            options.Version = "version";
+            options.CaptureUnobservedTaskExceptions = false;
+            directory = Path.Combine(Path.GetTempPath(), "bugsplat-breadcrumb-tests", Guid.NewGuid().ToString("N"));
+            originalSink = BugSplat.CreateNativeBreadcrumbSink;
+            originalReplayCheck = BugSplat.IsReplaySupported;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            BugSplat.Shutdown();
+            BugSplat.CreateNativeBreadcrumbSink = originalSink;
+            BugSplat.IsReplaySupported = originalReplayCheck;
+            BreadcrumbStore.ResetForTests();
+            UnityEngine.Object.DestroyImmediate(options);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        static Bsb1ReadResult Current() => Bsb1Reader.Read(BreadcrumbStore.Snapshot());
+
+        [Test]
+        public void Options_ShouldTurnBreadcrumbsOnAndReplayOffByDefault()
+        {
+            Assert.True(options.CaptureBreadcrumbs);
+            Assert.True(options.CaptureLogMessages);
+            Assert.AreEqual(BugSplatBreadcrumbLevel.Warning, options.MinimumLogLevel);
+            Assert.AreEqual(500, options.SlowFrameThresholdMs);
+            Assert.True(options.BreadcrumbsForSceneChanges && options.BreadcrumbsForLifecycle && options.BreadcrumbsForLowMemory
+                && options.BreadcrumbsForScreenChanges && options.BreadcrumbsForSlowFrames && options.BreadcrumbsForReachability
+                && options.BreadcrumbsForReports);
+            Assert.False(options.CaptureReplay);
+        }
+
+        [Test]
+        public void Add_ShouldUseTheDefaultCategoryAndInfoLevel()
+        {
+            BugSplatBreadcrumbs.Add("Opened inventory");
+
+            var entry = Current().Entries.Single();
+            Assert.AreEqual("breadcrumb", entry.Kind);
+            Assert.AreEqual("default", entry.Category);
+            Assert.AreEqual("info", entry.Level);
+            Assert.AreEqual("Opened inventory", entry.Message);
+        }
+
+        [Test]
+        public void Add_BeforeInitialize_ShouldBeKept()
+        {
+            BugSplatBreadcrumbs.Add("Before BugSplat", "lifecycle");
+
+            var sut = BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("After BugSplat", "lifecycle");
+
+            CollectionAssert.AreEqual(new[] { "Before BugSplat", "After BugSplat" },
+                Bsb1Reader.Read(sut.GetBreadcrumbsSnapshot()).Entries.Select(e => e.Message).ToArray());
+        }
+
+        [Test]
+        public void Add_ShouldStampWithTheClockReplayUses()
+        {
+            BugSplat.IsReplaySupported = (out string reason) =>
+            {
+                reason = null;
+                return true;
+            };
+            options.CaptureReplay = true;
+            options.ReplayFrameCount = 2;
+            var sut = BugSplat.CreateFromOptions(options);
+
+            BugSplatBreadcrumbs.Add("Before the frame");
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
+            BugSplatBreadcrumbs.Add("After the frame");
+
+            var breadcrumbs = Bsb1Reader.Read(sut.GetBreadcrumbsSnapshot());
+            var replayBlob = sut.GetReplaySnapshot();
+            var frame = Bsr1Reader.Read(replayBlob).Frames.Single();
+            Assert.AreEqual(BitConverter.ToInt64(replayBlob, 56), breadcrumbs.SessionStartUs);
+            Assert.AreEqual(BitConverter.ToString(replayBlob, 96, 16).Replace("-", "").ToLowerInvariant(), breadcrumbs.SessionId);
+            Assert.AreEqual(SessionClock.StartUs, breadcrumbs.SessionStartUs);
+            Assert.LessOrEqual(breadcrumbs.Entries[0].TimeUs, frame.CaptureTimeUs);
+            Assert.LessOrEqual(frame.CaptureTimeUs, breadcrumbs.Entries[1].TimeUs);
+            Assert.Less(Math.Abs(breadcrumbs.Entries[1].TimeUs - Bsr1.ToUnixMicroseconds(DateTime.UtcNow)), 60_000_000L);
+        }
+
+        [Test]
+        public void Add_FromManyThreads_ShouldKeepEveryEntryValid()
+        {
+            Task.WaitAll(Enumerable.Range(0, 4).Select(t => Task.Run(() =>
+            {
+                for (var i = 0; i < 1000; i++)
+                {
+                    BugSplatBreadcrumbs.Add($"Worker {t} step {i}", "default", BugSplatBreadcrumbLevel.Debug);
+                }
+            })).ToArray());
+
+            var result = Current();
+            Assert.AreEqual(0, result.InvalidSlots);
+            Assert.AreEqual(128, result.Breadcrumbs.Count());
+        }
+
+        [Test]
+        public void BeforeAdd_ShouldDropOrChangeBreadcrumbs()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = breadcrumb =>
+            {
+                if (breadcrumb.Category == "secret")
+                {
+                    return false;
+                }
+
+                breadcrumb.Message = breadcrumb.Message.ToUpperInvariant();
+                breadcrumb.Data = new Dictionary<string, string> { { "filtered", "true" } };
+                return true;
+            };
+
+            BugSplatBreadcrumbs.Add("Signed in", "secret");
+            BugSplatBreadcrumbs.Add("Opened map", "ui", BugSplatBreadcrumbLevel.Info, new Dictionary<string, string> { { "user", "fred" } });
+
+            var entry = Current().Entries.Single();
+            Assert.AreEqual("OPENED MAP", entry.Message);
+            Assert.AreEqual("{\"filtered\":\"true\"}", entry.Data);
+        }
+
+        [Test]
+        public void BeforeAdd_ThatThrows_ShouldDropTheBreadcrumb()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = breadcrumb => throw new InvalidOperationException("filter bug");
+
+            BugSplatBreadcrumbs.Add("Opened map");
+
+            Assert.IsEmpty(Current().Entries);
+        }
+
+        [Test]
+        public void BeforeAdd_ShouldSeeLogLinesAndBeAbleToRedactOrDropThem()
+        {
+            var seen = new List<(string, bool, BugSplatBreadcrumbLevel, string)>();
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                seen.Add((entry.Message, entry.IsLogLine, entry.Level, entry.Category));
+                if (entry.Message.Contains("password"))
+                {
+                    return false;
+                }
+
+                entry.Message = entry.Message.Replace("fred@example.com", "[email]");
+                return true;
+            };
+
+            BugSplatBreadcrumbs.Add("Signed in as fred@example.com", "auth");
+            BreadcrumbStore.AddLogLine("Login failed for fred@example.com", LogType.Warning);
+            BreadcrumbStore.AddLogLine("Retrying with password hunter2", LogType.Error);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                ("Signed in as fred@example.com", false, BugSplatBreadcrumbLevel.Info, "auth"),
+                ("Login failed for fred@example.com", true, BugSplatBreadcrumbLevel.Warning, "unity"),
+                ("Retrying with password hunter2", true, BugSplatBreadcrumbLevel.Error, "unity")
+            }, seen);
+            var result = Current();
+            Assert.AreEqual("Signed in as [email]", result.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Login failed for [email]", result.Logs.Single().Message);
+        }
+
+        [Test]
+        public void BeforeAdd_ThatThrows_ShouldDropTheLogLine()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = entry => entry.IsLogLine ? throw new InvalidOperationException("filter bug") : true;
+
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+            BugSplatBreadcrumbs.Add("Opened map");
+
+            Assert.IsEmpty(Current().Logs);
+            Assert.AreEqual("Opened map", Current().Breadcrumbs.Single().Message);
+        }
+
+        [Test]
+        public void BeforeAdd_ThatLogs_ShouldNotFilterItsOwnLogLine()
+        {
+            var calls = 0;
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                calls++;
+                BreadcrumbStore.AddLogLine("Logged from the filter", LogType.Warning);
+                return true;
+            };
+
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+
+            Assert.AreEqual(1, calls);
+            Assert.AreEqual("A warning", Current().Logs.Single().Message);
+        }
+
+        [UnityTest]
+        public IEnumerator BeforeAdd_ShouldRunOnTheThreadThatLogged()
+        {
+            BugSplat.CreateFromOptions(options);
+            var mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            var filterThread = -1;
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                if (entry.IsLogLine && entry.Message == "Warning from a worker")
+                {
+                    filterThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+                }
+
+                return true;
+            };
+            BreadcrumbRecorder recorder = null;
+            var host = new GameObject("BreadcrumbRecorderTest");
+            try
+            {
+                recorder = BreadcrumbRecorder.Attach(host, BreadcrumbSettings.From(options), null, 0);
+                var worker = Task.Run(() =>
+                {
+                    Debug.LogWarning("Warning from a worker");
+                    return System.Threading.Thread.CurrentThread.ManagedThreadId;
+                });
+                yield return new WaitUntil(() => worker.IsCompleted);
+
+                Assert.AreEqual(worker.Result, filterThread);
+                Assert.AreNotEqual(mainThread, filterThread);
+                Assert.That(Current().Logs.Select(e => e.Message), Has.Member("Warning from a worker"));
+            }
+            finally
+            {
+                recorder?.Detach();
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void CaptureBreadcrumbsOff_ShouldKeepNothingAndAttachNothing()
+        {
+            options.CaptureBreadcrumbs = false;
+            var sut = BugSplat.CreateFromOptions(options);
+
+            BugSplatBreadcrumbs.Add("Ignored");
+            BreadcrumbStore.AddLogLine("Ignored too", LogType.Error);
+
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
+            Assert.AreEqual(IntPtr.Zero, sut.BreadcrumbsBuffer);
+            Assert.AreEqual(0, sut.BreadcrumbsBufferSize);
+        }
+
+        [Test]
+        public void LogLines_ShouldBeFilteredByTheMinimumLevel()
+        {
+            BreadcrumbStore.AddLogLine("Plain log", LogType.Log);
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+            BreadcrumbStore.AddLogLine("An error", LogType.Error);
+            BreadcrumbStore.AddLogLine("NullReferenceException: boom", LogType.Exception);
+            BreadcrumbStore.AddLogLine("Assertion failed", LogType.Assert);
+
+            var logs = Current().Logs.ToArray();
+            CollectionAssert.AreEqual(new[] { "A warning", "An error", "NullReferenceException: boom", "Assertion failed" }, logs.Select(e => e.Message).ToArray());
+            CollectionAssert.AreEqual(new[] { "warning", "error", "error", "error" }, logs.Select(e => e.Level).ToArray());
+            Assert.True(logs.All(e => e.Category == "unity"));
+        }
+
+        [Test]
+        public void LogLines_WhenCaptureLogMessagesIsOff_ShouldNotBeKept()
+        {
+            options.CaptureLogMessages = false;
+            BugSplat.CreateFromOptions(options);
+
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+
+            Assert.IsEmpty(Current().Logs);
+        }
+
+        [UnityTest]
+        public IEnumerator AWarningEveryFrame_ShouldBecomeOneEntryWithARepeatCount()
+        {
+            BugSplat.Initialize(options);
+            BugSplatBreadcrumbs.Add("Level started", "navigation");
+
+            for (var frame = 0; frame < 30; frame++)
+            {
+                Debug.LogWarning("Texture \"sword_d\" has no mipmaps");
+                yield return null;
+            }
+
+            var result = Current();
+            var warning = result.Logs.Single(e => e.Message.Contains("sword_d"));
+            Assert.AreEqual(30u, warning.Repeat);
+            Assert.Greater(warning.LastTimeUs, warning.TimeUs);
+            Assert.AreEqual("Level started", result.Breadcrumbs.Single(e => e.Category == "navigation").Message);
+        }
+
+        [UnityTest]
+        public IEnumerator PostException_ShouldAttachBreadcrumbsWithTheReportAsTheLatestEntry()
+        {
+            BugSplatBreadcrumbs.Add("Opened inventory", "ui");
+            var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
+            var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+            };
+
+            string[] attached = null;
+            Bsb1ReadResult breadcrumbs = null;
+            fakeExceptionClient.OnPost = postOptions =>
+            {
+                attached = postOptions.AdditionalAttachments.Select(f => f.Name).Where(n => n.StartsWith("bugsplat-")).ToArray();
+                breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(postOptions.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName).FullName));
+            };
+
+            yield return sut.Post(new InvalidOperationException("Inventory is empty"));
+
+            CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
+            var last = breadcrumbs.Breadcrumbs.Last();
+            Assert.AreEqual("Opened inventory", breadcrumbs.Breadcrumbs.First().Message);
+            Assert.AreEqual("Exception reported: InvalidOperationException", last.Message);
+            Assert.AreEqual("error", last.Category);
+            Assert.AreEqual("error", last.Level);
+            Assert.AreEqual("{\"message\":\"Inventory is empty\"}", last.Data);
+            Assert.False(fakeExceptionClient.Calls[0].Options.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName).Directory.Exists, "the copy is deleted after the post");
+        }
+
+        [UnityTest]
+        public IEnumerator LogMessageReceived_ShouldAddTheReportBreadcrumbFromTheLogMessage()
+        {
+            var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
+            var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+            };
+
+            yield return sut.LogMessageReceived("NullReferenceException: Object reference not set", "at Foo()", LogType.Exception);
+
+            var last = Current().Breadcrumbs.Last();
+            Assert.AreEqual("Exception reported: NullReferenceException", last.Message);
+            Assert.AreEqual("{\"message\":\"Object reference not set\"}", last.Data);
+        }
+
+        [UnityTest]
+        public IEnumerator PostException_WithReportBreadcrumbsOff_ShouldStillAttachTheOthers()
+        {
+            options.BreadcrumbsForReports = false;
+            BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("Opened inventory", "ui");
+            var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
+            var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+            };
+            Bsb1ReadResult breadcrumbs = null;
+            fakeExceptionClient.OnPost = postOptions =>
+                breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(postOptions.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName).FullName));
+
+            yield return sut.Post(new Exception("boom"));
+
+            Assert.AreEqual("Opened inventory", breadcrumbs.Breadcrumbs.Single().Message);
+        }
+
+        [UnityTest]
+        public IEnumerator PostFeedback_ShouldAttachBreadcrumbsAndLeaveTheCallersOptionsAsTheyWere()
+        {
+            BugSplatBreadcrumbs.Add("Opened settings", "ui");
+            var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage(HttpStatusCode.OK));
+            var sut = new BugSplat("database", "application", "version", false, false) { feedbackClient = fakeFeedbackClient };
+            var postOptions = new ReportPostOptions();
+            string[] attached = null;
+            Bsb1ReadResult breadcrumbs = null;
+            fakeFeedbackClient.OnPost = o =>
+            {
+                attached = o.AdditionalAttachments.Select(f => f.Name).ToArray();
+                breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(o.AdditionalAttachments[0].FullName));
+            };
+
+            var done = false;
+            yield return sut.PostFeedback("The map is wrong", "", postOptions, _ => done = true);
+            while (!done)
+            {
+                yield return null;
+            }
+
+            CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
+            Assert.AreEqual("Opened settings", breadcrumbs.Breadcrumbs.Single().Message);
+            Assert.IsEmpty(postOptions.AdditionalAttachments);
+        }
+
+        [UnityTest]
+        public IEnumerator WebGLException_ShouldSendBreadcrumbsAsAFile()
+        {
+            BugSplatBreadcrumbs.Add("Opened map", "ui");
+            var webClient = new FakeUnityWebClient(new FakeUnityWebRequest());
+            var client = new WebGLExceptionClient("database", "application", "version") { UnityWebClient = webClient };
+            var sut = new WebGLReporter(new WebGLClientSettingsRepository(), client)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+            };
+
+            yield return sut.Post(new ArgumentException("bad map"));
+
+            Assert.AreEqual("bugsplat-breadcrumbs.bsb", webClient.FileName);
+            var breadcrumbs = Bsb1Reader.Read(webClient.File);
+            CollectionAssert.AreEqual(new[] { "Opened map", "Exception reported: ArgumentException" }, breadcrumbs.Breadcrumbs.Select(e => e.Message).ToArray());
+        }
+
+        [Test]
+        public void CreateFromOptions_WithAFileReadingNativeReporter_ShouldReplaceThePreviousRunsFile()
+        {
+            BugSplatBreadcrumbs.Add("Before BugSplat");
+            BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(directory);
+            var path = Path.Combine(directory, Bsb1.FileName);
+            Directory.CreateDirectory(directory);
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+
+            var sut = BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("After BugSplat");
+
+            Assert.AreEqual(Path.GetFullPath(path), sut.BreadcrumbsFilePath);
+            var onDisk = Bsb1Reader.Read(ReadShared(path));
+            CollectionAssert.AreEqual(new[] { "Before BugSplat", "After BugSplat" }, onDisk.Entries.Select(e => e.Message).ToArray());
+            Assert.AreEqual(sut.BreadcrumbsBufferSize, ReadShared(path).Length);
+        }
+
+        [Test]
+        public void CreateFromOptions_WithReplayOff_ShouldStillAttachBreadcrumbsNatively()
+        {
+            var registered = (IntPtr.Zero, 0);
+            BugSplat.CreateNativeBreadcrumbSink = _ => new ReplayMemorySink((name, data, size) =>
+            {
+                registered = (data, size);
+                return true;
+            }, Bsb1.FileName);
+
+            var sut = BugSplat.CreateFromOptions(options);
+
+            Assert.False(sut.ReplayEnabled);
+            Assert.AreEqual((sut.BreadcrumbsBuffer, sut.BreadcrumbsBufferSize), registered);
+            Assert.IsNull(sut.BreadcrumbsFilePath);
+        }
+
+        [TestCase(true, 23, true)]
+        [TestCase(true, 24, false)]
+        [TestCase(false, 40, true)]
+        public void FitNativeSink_ShouldNeedOneFreeAttachmentForTheBreadcrumbsFile(bool reporterOn, int otherAttachments, bool kept)
+        {
+            if (!kept)
+            {
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("so breadcrumbs is attached to C# exception reports only"));
+            }
+
+            var sink = BugSplat.CreateBreadcrumbFileSink(directory);
+
+            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, BugSplat.NativeAttachmentLimit(reporterOn), otherAttachments, "breadcrumbs"));
+        }
+
+        [Test]
+        public void CreateBreadcrumbFileSink_ShouldUseTheDirectoryOverride()
+        {
+            BugSplat.BreadcrumbsDirectoryOverride = directory;
+            try
+            {
+                Assert.AreEqual(Path.GetFullPath(Path.Combine(directory, Bsb1.FileName)), BugSplat.CreateBreadcrumbFileSink().AttachmentPath);
+            }
+            finally
+            {
+                BugSplat.BreadcrumbsDirectoryOverride = null;
+            }
+        }
+
+        [Test]
+        public void SlowFrames_ShouldBeReportedAtMostOnceEvery5Seconds()
+        {
+            var host = new GameObject("BreadcrumbRecorderTest");
+            try
+            {
+                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false }, null, 0);
+                sut.CheckFrameTime(100.000);
+                sut.CheckFrameTime(100.016);
+                sut.CheckFrameTime(100.716);
+                sut.CheckFrameTime(101.500);
+                sut.CheckFrameTime(110.000);
+
+                var slow = Current().Breadcrumbs.Where(e => e.Message == "Slow frame").ToArray();
+                CollectionAssert.AreEqual(new[] { "{\"ms\":\"700\"}", "{\"ms\":\"8500\"}" }, slow.Select(e => e.Data).ToArray());
+                Assert.True(slow.All(e => e.Category == "performance" && e.Level == "warning"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void Reachability_ShouldBeReportedWhenItChanges()
+        {
+            var host = new GameObject("BreadcrumbRecorderTest");
+            try
+            {
+                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false }, null, 0);
+                var start = Application.internetReachability;
+                var other = start == NetworkReachability.NotReachable ? NetworkReachability.ReachableViaLocalAreaNetwork : NetworkReachability.NotReachable;
+                sut.CheckReachability(start);
+                sut.CheckReachability(other);
+                sut.CheckReachability(other);
+
+                var entry = Current().Breadcrumbs.Single();
+                Assert.AreEqual("Reachability changed", entry.Message);
+                Assert.AreEqual("network", entry.Category);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        static byte[] ReadShared(string path)
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var memory = new MemoryStream())
+            {
+                file.CopyTo(memory);
+                return memory.ToArray();
+            }
+        }
+    }
+}

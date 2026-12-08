@@ -41,7 +41,7 @@ namespace BugSplatUnity.Runtime.Replay
 
         public static byte[] BuildHeader(
             int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight,
-            DateTime sessionStartUtc, string sdk, string sdkVersion, Guid sessionId)
+            long sessionStartUs, string sdk, string sdkVersion, Guid sessionId)
         {
             var header = new byte[HeaderSize];
             Buffer.BlockCopy(Magic, 0, header, 0, Magic.Length);
@@ -59,7 +59,7 @@ namespace BugSplatUnity.Runtime.Replay
             WriteUInt16(header, 48, (ushort)Math.Min(maxWidth, ushort.MaxValue));
             WriteUInt16(header, 50, (ushort)Math.Min(maxHeight, ushort.MaxValue));
             WriteUInt32(header, FlagsOffset, 0);
-            WriteInt64(header, 56, ToUnixMicroseconds(sessionStartUtc));
+            WriteInt64(header, 56, sessionStartUs);
             WriteAscii(header, 64, sdk, 16);
             WriteAscii(header, 80, sdkVersion, 16);
             Buffer.BlockCopy(UuidBytes(sessionId), 0, header, 96, 16);

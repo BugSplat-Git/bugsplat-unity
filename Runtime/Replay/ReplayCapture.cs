@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using BugSplatUnity.Runtime.Util;
 using UnityEngine;
 
 namespace BugSplatUnity.Runtime.Replay
@@ -90,7 +91,7 @@ namespace BugSplatUnity.Runtime.Replay
             Settings = settings;
             Ring = new ReplayRing(
                 settings.FrameCount, settings.SlotCapacity, settings.IntervalMs,
-                settings.MaxSize, settings.MaxSize, DateTime.UtcNow, Guid.NewGuid());
+                settings.MaxSize, settings.MaxSize, SessionClock.StartUs, SessionClock.SessionId, SdkInfo.Name, SdkInfo.Version);
         }
 
         public static IReplaySink CreateFileSink(string directoryOverride)
