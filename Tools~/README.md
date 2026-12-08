@@ -13,7 +13,7 @@
 
 Folders ending in `~` are invisible to Unity, so it never tries to import `BugSplatMonitor.exe` as a plugin; `Editor/PostBuild.cs` copies them next to the built player.
 
-The Windows x64 set in this repository is a pre-release build of bugsplat-native commit `1c3f89d`, from that commit's CI, and must be replaced with released binaries before this version ships. Every other platform is populated from a bugsplat-native release with the scripts here:
+The Windows x64 set in this repository is a pre-release build of bugsplat-native commit `56b8e3c`, from that commit's CI, and must be replaced with released binaries before this version ships. Every other platform is populated from a bugsplat-native release with the scripts here:
 
 ```
 pwsh Tools~/fetch-native-runtime.ps1 -Version 9.0.0            # Windows editor
