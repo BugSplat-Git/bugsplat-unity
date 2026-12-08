@@ -9,6 +9,7 @@
   var config = null;
   var disabled = false;
   var pending = null;
+  var memoryAttachments = {};
 
   function format(value) {
     if (typeof value === 'string') {
@@ -153,8 +154,23 @@
     if (typeof performance !== 'undefined' && performance.memory) {
       details.jsHeapUsedBytes = String(performance.memory.usedJSHeapSize);
     }
-    pending = { callstack: text + moduleLine(), details: details, log: page['logs'].join('\n') };
+    pending = { callstack: text + moduleLine(), details: details, log: page['logs'].join('\n'), files: copyMemoryAttachments() };
     flush();
+  }
+
+  // Copied when the crash is caught: the regions are the player's own memory, still readable after a trap.
+  function copyMemoryAttachments() {
+    var files = [];
+    for (var name in memoryAttachments) {
+      if (!Object.prototype.hasOwnProperty.call(memoryAttachments, name)) {
+        continue;
+      }
+      var region = memoryAttachments[name];
+      try {
+        files.push({ name: name, bytes: HEAPU8.slice(region.data, region.data + region.size) });
+      } catch (e) {}
+    }
+    return files;
   }
 
   // No browser prints a wasm module's build id, so the one the build step baked into the loader
@@ -213,6 +229,11 @@
       bytes += new Blob([fields[i][1]]).size;
     }
     body.append('BugSplatWebGL.log', log, 'BugSplatWebGL.log');
+    for (var f = 0; f < report.files.length; f++) {
+      var file = new Blob([report.files[f].bytes], { type: 'application/octet-stream' });
+      body.append(report.files[f].name, file, report.files[f].name);
+      bytes += file.size;
+    }
 
     var url = 'https://' + current['database'] + '.bugsplat.com/post/dotnetstandard/';
     var keepalive = bytes < keepaliveLimit;
@@ -245,6 +266,9 @@
     disable: function () {
       disabled = true;
       pending = null;
+    },
+    attachMemory: function (name, data, size) {
+      memoryAttachments[name] = { data: data >>> 0, size: size >>> 0 };
     }
   };
 

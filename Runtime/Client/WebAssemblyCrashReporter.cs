@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
@@ -15,7 +16,20 @@ namespace BugSplatUnity.Runtime.Client
 
         [DllImport("__Internal")]
         private static extern void BugSplatWebGL_Disable();
+
+        [DllImport("__Internal")]
+        private static extern int BugSplatWebGL_AddMemoryAttachment(string fileName, IntPtr data, int size);
 #endif
+
+        // Copied from the player's memory into the report when a WebAssembly crash is caught.
+        internal static bool AddMemoryAttachment(string fileName, IntPtr data, int size)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return BugSplatWebGL_AddMemoryAttachment(fileName, data, size) == 1;
+#else
+            return false;
+#endif
+        }
 
         private readonly string database;
         private readonly string application;

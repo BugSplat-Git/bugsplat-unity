@@ -1,0 +1,61 @@
+{
+  "valid": true,
+  "sdk": "unity",
+  "sdkVersion": "5.2.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 0,
+  "skippedLanes": 0,
+  "entries": [
+    {
+      "kind": "breadcrumb",
+      "seq": 1,
+      "timeUs": 1796650000250000,
+      "lastTimeUs": 1796650000250000,
+      "repeat": 1,
+      "level": "info",
+      "category": "lifecycle",
+      "message": "Focus gained",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 2,
+      "timeUs": 1796650001250000,
+      "lastTimeUs": 1796650001250000,
+      "repeat": 1,
+      "level": "info",
+      "category": "navigation",
+      "message": "Scene loaded",
+      "data": {
+        "scene": "Level1"
+      },
+      "truncated": false
+    },
+    {
+      "kind": "log",
+      "seq": 1,
+      "timeUs": 1796650002250000,
+      "lastTimeUs": 1796650002250000,
+      "repeat": 1,
+      "level": "debug",
+      "category": "unity",
+      "message": "Debug line",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "kind": "breadcrumb",
+      "seq": 3,
+      "timeUs": 1796650019000000,
+      "lastTimeUs": 1796650019000000,
+      "repeat": 1,
+      "level": "error",
+      "category": "error",
+      "message": "Exception reported: InvalidOperationException",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

@@ -36,7 +36,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
 
         static SessionReplayRing Ring(int slots = 3, int capacity = Capacity)
         {
-            return new SessionReplayRing(slots, capacity, 1000, 640, 640, SessionStart, Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), "unity", "1.2.3");
+            return new SessionReplayRing(slots, capacity, 1000, 640, 640, Bsr1.ToUnixMicroseconds(SessionStart), Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), "unity", "1.2.3");
         }
 
         static byte[] Frame(int id, int length = 5)
@@ -47,9 +47,9 @@ namespace BugSplatUnity.RuntimeTests.Replay
             return bytes;
         }
 
-        static DateTime At(int second)
+        static long At(int second)
         {
-            return SessionStart.AddSeconds(second);
+            return Bsr1.ToUnixMicroseconds(SessionStart.AddSeconds(second));
         }
 
         static byte[] Raw(SessionReplayRing ring)
@@ -166,7 +166,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var frames = Bsr1Reader.Read(raw).Frames;
             CollectionAssert.AreEqual(new[] { 3, 4, 5 }, frames.Select(f => (int)f.Payload[2]).ToArray());
             CollectionAssert.AreEqual(new[] { 2, 0, 1 }, frames.Select(f => f.Slot).ToArray());
-            CollectionAssert.AreEqual(new[] { At(3), At(4), At(5) }.Select(Bsr1.ToUnixMicroseconds).ToArray(), frames.Select(f => f.CaptureTimeUs).ToArray());
+            CollectionAssert.AreEqual(new[] { At(3), At(4), At(5) }, frames.Select(f => f.CaptureTimeUs).ToArray());
         }
 
         [Test]

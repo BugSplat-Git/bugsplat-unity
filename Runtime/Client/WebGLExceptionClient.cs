@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Util;
 using UnityEngine;
@@ -20,6 +21,8 @@ namespace BugSplatUnity.Runtime.Client
         private readonly string _version;
 
         public IUnityWebClient UnityWebClient { get; set; } = new UnityWebClient();
+
+        internal Func<byte[]> BreadcrumbsSnapshot { get; set; } = BreadcrumbStore.Snapshot;
 
         public WebGLExceptionClient(string database, string application, string version)
         {
@@ -57,7 +60,7 @@ namespace BugSplatUnity.Runtime.Client
                 { "attributes", AttributesJson.Serialize(options.AdditionalAttributes) }
             };
 
-            var request = UnityWebClient.Post(url, formData);
+            var request = UnityWebClient.Post(url, formData, Bsb1.FileName, BreadcrumbsSnapshot?.Invoke());
             yield return request.SendWebRequest();
 
             var responseCode = request.ResponseCode;

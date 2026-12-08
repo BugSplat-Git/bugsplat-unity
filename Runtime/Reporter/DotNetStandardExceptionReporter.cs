@@ -1,3 +1,4 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Replay;
@@ -25,6 +26,8 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal Func<byte[]> sessionReplaySnapshot;
 
+        internal Func<byte[]> breadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
             IDotNetStandardExceptionClient exceptionClient
@@ -47,6 +50,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 });
                 yield break;
             }
+
+            BreadcrumbStore.AddReport(logMessage);
 
             var options = new ReportPostOptions();
             options.SetNullOrEmptyValues(clientSettings);
@@ -71,6 +76,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 });
                 yield break;
             }
+
+            BreadcrumbStore.AddReport(exception.GetType().Name, exception.Message);
 
             options = options ?? new ReportPostOptions();
             options.SetSuppressedReportCount(suppressedCount);
@@ -247,7 +254,8 @@ namespace BugSplatUnity.Runtime.Reporter
             }
 
             var snapshot = sessionReplaySnapshot;
-            var replayDirectory = snapshot != null
+            var breadcrumbs = breadcrumbsSnapshot;
+            var replayDirectory = snapshot != null || breadcrumbs != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
             var task = Task.Run(
@@ -255,7 +263,12 @@ namespace BugSplatUnity.Runtime.Reporter
                 {
                     if (snapshot != null)
                     {
-                        AddSessionReplayAttachment(snapshot, replayDirectory, options);
+                        AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, options);
+                    }
+
+                    if (breadcrumbs != null)
+                    {
+                        AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, options);
                     }
 
                     var result = await exceptionClient.Post(stackTrace, options);
@@ -301,8 +314,8 @@ namespace BugSplatUnity.Runtime.Reporter
             }
         }
 
-        // The upload client only zips files, so the in-memory ring is written out once, at send time.
-        internal static void AddSessionReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
+        // The upload client only zips files, so in-memory blobs are written out once, at send time.
+        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options)
         {
             try
             {
@@ -313,17 +326,17 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
 
                 Directory.CreateDirectory(directory);
-                var path = Path.Combine(directory, Bsr1.FileName);
+                var path = Path.Combine(directory, fileName);
                 File.WriteAllBytes(path, blob);
                 options.AdditionalAttachments.Add(new FileInfo(path));
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"BugSplat warning: could not attach session replay frames: {ex.Message}");
+                Debug.LogWarning($"BugSplat warning: could not attach {fileName}: {ex.Message}");
             }
         }
 
-        private static void DeleteTempDirectory(string directory)
+        internal static void DeleteTempDirectory(string directory)
         {
             try
             {
