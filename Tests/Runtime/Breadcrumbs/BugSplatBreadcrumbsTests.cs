@@ -173,6 +173,104 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void BeforeAdd_ShouldSeeLogLinesAndBeAbleToRedactOrDropThem()
+        {
+            var seen = new List<(string, bool, BugSplatBreadcrumbLevel, string)>();
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                seen.Add((entry.Message, entry.IsLogLine, entry.Level, entry.Category));
+                if (entry.Message.Contains("password"))
+                {
+                    return false;
+                }
+
+                entry.Message = entry.Message.Replace("fred@example.com", "[email]");
+                return true;
+            };
+
+            BugSplatBreadcrumbs.Add("Signed in as fred@example.com", "auth");
+            BreadcrumbStore.AddLogLine("Login failed for fred@example.com", LogType.Warning);
+            BreadcrumbStore.AddLogLine("Retrying with password hunter2", LogType.Error);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                ("Signed in as fred@example.com", false, BugSplatBreadcrumbLevel.Info, "auth"),
+                ("Login failed for fred@example.com", true, BugSplatBreadcrumbLevel.Warning, "unity"),
+                ("Retrying with password hunter2", true, BugSplatBreadcrumbLevel.Error, "unity")
+            }, seen);
+            var result = Current();
+            Assert.AreEqual("Signed in as [email]", result.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Login failed for [email]", result.Logs.Single().Message);
+        }
+
+        [Test]
+        public void BeforeAdd_ThatThrows_ShouldDropTheLogLine()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = entry => entry.IsLogLine ? throw new InvalidOperationException("filter bug") : true;
+
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+            BugSplatBreadcrumbs.Add("Opened map");
+
+            Assert.IsEmpty(Current().Logs);
+            Assert.AreEqual("Opened map", Current().Breadcrumbs.Single().Message);
+        }
+
+        [Test]
+        public void BeforeAdd_ThatLogs_ShouldNotFilterItsOwnLogLine()
+        {
+            var calls = 0;
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                calls++;
+                BreadcrumbStore.AddLogLine("Logged from the filter", LogType.Warning);
+                return true;
+            };
+
+            BreadcrumbStore.AddLogLine("A warning", LogType.Warning);
+
+            Assert.AreEqual(1, calls);
+            Assert.AreEqual("A warning", Current().Logs.Single().Message);
+        }
+
+        [UnityTest]
+        public IEnumerator BeforeAdd_ShouldRunOnTheThreadThatLogged()
+        {
+            BugSplat.CreateFromOptions(options);
+            var mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            var filterThread = -1;
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                if (entry.IsLogLine && entry.Message == "Warning from a worker")
+                {
+                    filterThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+                }
+
+                return true;
+            };
+            BreadcrumbRecorder recorder = null;
+            var host = new GameObject("BreadcrumbRecorderTest");
+            try
+            {
+                recorder = BreadcrumbRecorder.Attach(host, BreadcrumbSettings.From(options), null, 0);
+                var worker = Task.Run(() =>
+                {
+                    Debug.LogWarning("Warning from a worker");
+                    return System.Threading.Thread.CurrentThread.ManagedThreadId;
+                });
+                yield return new WaitUntil(() => worker.IsCompleted);
+
+                Assert.AreEqual(worker.Result, filterThread);
+                Assert.AreNotEqual(mainThread, filterThread);
+                Assert.That(Current().Logs.Select(e => e.Message), Has.Member("Warning from a worker"));
+            }
+            finally
+            {
+                recorder?.Detach();
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public void CaptureBreadcrumbsOff_ShouldKeepNothingAndAttachNothing()
         {
             options.CaptureBreadcrumbs = false;

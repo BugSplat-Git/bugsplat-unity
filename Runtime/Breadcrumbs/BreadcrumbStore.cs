@@ -76,25 +76,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            var filter = beforeAdd;
-            if (filter != null)
+            if (beforeAdd != null && !Filter(false, ref message, ref category, level, ref data))
             {
-                var breadcrumb = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data };
-                try
-                {
-                    if (!filter(breadcrumb))
-                    {
-                        return;
-                    }
-                }
-                catch (Exception)
-                {
-                    return;
-                }
-
-                message = breadcrumb.Message;
-                category = breadcrumb.Category;
-                data = breadcrumb.Data;
+                return;
             }
 
             Write(BreadcrumbLane, (byte)level, category, message, data);
@@ -113,7 +97,47 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            Write(LogLane, (byte)level, LogCategory, message, null);
+            var category = LogCategory;
+            IReadOnlyDictionary<string, string> data = null;
+            if (beforeAdd != null && !Filter(true, ref message, ref category, level, ref data))
+            {
+                return;
+            }
+
+            Write(LogLane, (byte)level, category, message, data);
+        }
+
+        private static bool Filter(bool isLogLine, ref string message, ref string category, BugSplatBreadcrumbLevel level,
+            ref IReadOnlyDictionary<string, string> data)
+        {
+            var filter = beforeAdd;
+            if (filter == null)
+            {
+                return true;
+            }
+
+            var entry = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data, IsLogLine = isLogLine };
+            writing = true;
+            try
+            {
+                if (!filter(entry))
+                {
+                    return false;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                writing = false;
+            }
+
+            message = entry.Message;
+            category = entry.Category;
+            data = entry.Data;
+            return true;
         }
 
         public static void AddReport(string exceptionType, string message)

@@ -17,7 +17,7 @@ namespace BugSplatUnity
     }
 
     /// <summary>
-    /// A breadcrumb on its way into the buffer, as BeforeAdd sees it.
+    /// A breadcrumb or captured log line on its way into the buffer, as BeforeAdd sees it.
     /// </summary>
     public sealed class BugSplatBreadcrumb
     {
@@ -25,6 +25,11 @@ namespace BugSplatUnity
         public string Category { get; set; }
         public BugSplatBreadcrumbLevel Level { get; internal set; }
         public IReadOnlyDictionary<string, string> Data { get; set; }
+
+        /// <summary>
+        /// True for a line captured from Unity's log, false for a breadcrumb.
+        /// </summary>
+        public bool IsLogLine { get; internal set; }
     }
 
     /// <summary>
@@ -38,9 +43,10 @@ namespace BugSplatUnity
         internal const string DefaultCategory = "default";
 
         /// <summary>
-        /// Called with each breadcrumb before it is kept, on the thread that added it. Return false to drop it.
-        /// It may change the breadcrumb's Message, Category and Data. Setting it costs one small allocation per
-        /// breadcrumb; leave it null otherwise. Log lines are not passed through it.
+        /// Called with each breadcrumb and captured log line before it is kept, on the thread that added or logged
+        /// it, which for log lines can be any thread. IsLogLine says which it is. Return false to drop it; a filter
+        /// that throws drops it too. It may change Message, Category and Data. Setting it costs one small allocation
+        /// per entry; leave it null otherwise.
         /// </summary>
         public static Func<BugSplatBreadcrumb, bool> BeforeAdd
         {

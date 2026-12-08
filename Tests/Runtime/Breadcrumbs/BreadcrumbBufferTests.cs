@@ -308,6 +308,29 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void StoreWithNoFilter_ShouldNotAllocateForBreadcrumbsOrLogLines()
+        {
+            BreadcrumbStore.ResetForTests();
+            try
+            {
+                TestDelegate add = () =>
+                {
+                    BugSplatBreadcrumbs.Add("Clicked Play");
+                    BugSplatBreadcrumbs.Add("Opened map", "ui", BugSplatBreadcrumbLevel.Info);
+                    BreadcrumbStore.AddLogLine("Texture has no mipmaps", UnityEngine.LogType.Warning);
+                    BreadcrumbStore.AddLogLine("Shader not found", UnityEngine.LogType.Error);
+                };
+                add();
+
+                Assert.That(add, Is.Not.AllocatingGCMemory());
+            }
+            finally
+            {
+                BreadcrumbStore.ResetForTests();
+            }
+        }
+
+        [Test]
         public void Add_ShouldNotAllocate()
         {
             var sut = new BreadcrumbBuffer(Bsb1.DefaultLanes, T0, Guid.NewGuid(), "unity", "1.2.3", () => T0);
