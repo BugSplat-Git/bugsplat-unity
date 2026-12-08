@@ -16,6 +16,19 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             var written = 0;
             for (var i = 0; i < value.Length; i++)
             {
+                var c = value[i];
+                if (c < 0x80)
+                {
+                    if (written == max)
+                    {
+                        truncated = true;
+                        return written;
+                    }
+
+                    destination[offset + written++] = (byte)c;
+                    continue;
+                }
+
                 var codePoint = CodePointAt(value, ref i);
                 var size = Size(codePoint);
                 if (written + size > max)
@@ -101,7 +114,16 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             for (var i = 0; i < value.Length; i++)
             {
                 var c = value[i];
-                if (c == '"' || c == '\\')
+                if (c >= 0x20 && c < 0x80 && c != '"' && c != '\\')
+                {
+                    if (position == end)
+                    {
+                        return false;
+                    }
+
+                    destination[position++] = (byte)c;
+                }
+                else if (c == '"' || c == '\\')
                 {
                     if (!TryPut((byte)'\\', destination, ref position, end) || !TryPut((byte)c, destination, ref position, end))
                     {
