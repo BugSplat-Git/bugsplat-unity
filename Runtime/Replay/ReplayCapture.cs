@@ -96,13 +96,29 @@ namespace BugSplatUnity.Runtime.Replay
 
         public static IReplaySink CreateFileSink(string directoryOverride)
         {
-            var root = string.IsNullOrEmpty(directoryOverride) ? Application.persistentDataPath : directoryOverride;
-            if (string.IsNullOrEmpty(root))
+            var root = FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, TemporaryCacheFirst);
+            return root == null ? null : new ReplayFileSink(Path.GetFullPath(Path.Combine(root, Bsr1.FileName)));
+        }
+
+        // Persistent storage there needs the title to configure it, while the temporary cache is always writable,
+        // and the native reporter copies its attachments when the crash happens.
+        internal const bool TemporaryCacheFirst =
+#if UNITY_GAMECORE
+            true;
+#else
+            false;
+#endif
+
+        internal static string FileSinkDirectory(string directoryOverride, string persistentDataPath, string temporaryCachePath, bool temporaryCacheFirst)
+        {
+            if (!string.IsNullOrEmpty(directoryOverride))
             {
-                root = Application.temporaryCachePath;
+                return directoryOverride;
             }
 
-            return string.IsNullOrEmpty(root) ? null : new ReplayFileSink(Path.GetFullPath(Path.Combine(root, Bsr1.FileName)));
+            var first = temporaryCacheFirst ? temporaryCachePath : persistentDataPath;
+            var second = temporaryCacheFirst ? persistentDataPath : temporaryCachePath;
+            return !string.IsNullOrEmpty(first) ? first : !string.IsNullOrEmpty(second) ? second : null;
         }
 
         public bool TryAttachPendingSink(out Exception error)

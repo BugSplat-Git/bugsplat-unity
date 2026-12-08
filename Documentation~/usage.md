@@ -216,14 +216,15 @@ Frames are captured at the end of a frame, scaled on the GPU, and read back with
 | --- | --- |
 | C# exceptions and `Post(exception)` | Yes, copied from memory when the report is sent |
 | Windows native crashes and hangs | Yes, read when the crash happens. Takes one of the native reporter's 24 attachments; when `Player.log` and your own files use all 24, native reports go without frames and a warning says so |
+| Xbox native crashes | Yes, read when the crash happens, with the same 24 attachment limit as Windows |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's frames, read when the report is prepared at the next launch |
 | Android native crashes, Android 8 to 11 | Yes, read when the crash happens |
 | Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch |
 | Android ANRs, `PostFeedback`, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat also keeps `bugsplat-replay.bsr` in `Application.persistentDataPath` up to date: each new frame is written into its place in that one file. With no native crash reporter, nothing is written to disk.
+Native crash reporters read a file, so when one is on, BugSplat also keeps `bugsplat-replay.bsr` in `Application.persistentDataPath` (on Xbox, `Application.temporaryCachePath`) up to date: each new frame is written into its place in that one file. With no native crash reporter, nothing is written to disk.
 
-At startup, once the native crash reporter has had the previous run's file, BugSplat replaces it with an empty one, so a report from this run never carries frames from an earlier one. On Windows and on Android 8 to 11 that happens straight away, because those reporters read the file at crash time. On macOS and iOS it also happens straight away, because the reporter reads a pending report's attachments while BugSplat initializes. On Android 12 and later the previous run's report is prepared on a background thread after launch, so the file is left alone for the first 5 seconds; frames captured meanwhile are kept in memory and written out after that. A native crash in those first 5 seconds is reported with the previous run's frames.
+At startup, once the native crash reporter has had the previous run's file, BugSplat replaces it with an empty one, so a report from this run never carries frames from an earlier one. On Windows, Xbox and Android 8 to 11 that happens straight away, because those reporters read the file at crash time. On macOS and iOS it also happens straight away, because the reporter reads a pending report's attachments while BugSplat initializes. On Android 12 and later the previous run's report is prepared on a background thread after launch, so the file is left alone for the first 5 seconds; frames captured meanwhile are kept in memory and written out after that. A native crash in those first 5 seconds is reported with the previous run's frames.
 
 ### For add-on packages
 
