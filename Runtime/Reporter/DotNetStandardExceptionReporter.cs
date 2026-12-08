@@ -1,3 +1,4 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
 using System;
@@ -45,6 +46,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 yield break;
             }
 
+            BreadcrumbStore.AddReport(logMessage);
+
             var options = new ReportPostOptions();
             options.SetNullOrEmptyValues(clientSettings);
             options.SetSuppressedReportCount(suppressedCount);
@@ -68,6 +71,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 });
                 yield break;
             }
+
+            BreadcrumbStore.AddReport(exception.GetType().Name, exception.Message);
 
             options = options ?? new ReportPostOptions();
             options.SetSuppressedReportCount(suppressedCount);

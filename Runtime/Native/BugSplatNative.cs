@@ -36,7 +36,8 @@ namespace BugSplatUnity.Runtime.Native
 		internal enum Capability
 		{
 			OutOfProcess = 1, Wer = 2, HangDetection = 3, CrashDialog = 4, OnCrashCallback = 5,
-			FullMemoryDump = 6, DynamicAttachments = 7, CrashSignature = 8,
+			FullMemoryDump = 6, DynamicAttachments = 7, CrashSignature = 8, MemoryAttachments = 9, Breadcrumbs = 10,
+			Replay = 11,
 		}
 
 		[StructLayout(LayoutKind.Sequential)]
@@ -78,6 +79,8 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_environment(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string v);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_attribute(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_add_attachment(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_sdk(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string version);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_breadcrumbs(IntPtr o, int enabled, uint breadcrumbSlots, uint logSlots);
 
 		// ---- lifecycle ----
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_init(IntPtr options);
@@ -113,6 +116,15 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_post_feedback([MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string description, IntPtr attachments, UIntPtr count, ref UploadResult result);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_post_pending_reports_async();
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_upload_result_free(ref UploadResult result);
+
+		// ---- breadcrumbs and replay ----
+		// Blittable on purpose: callers pass NUL-terminated UTF-8 they encoded into stack memory, so
+		// adding a breadcrumb allocates nothing.
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_breadcrumb_ex(ref byte category, int level, ref byte message, ref byte dataJson);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_log_line(ref byte category, int level, ref byte message);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_begin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_add_frame(byte[] jpeg, UIntPtr size, uint width, uint height);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_replay_end();
 
 		// ---- hang detection ----
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_heartbeat();
