@@ -26,7 +26,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         BugSplatOptions options;
         string directory;
         Func<BugSplatOptions, IReplaySink> originalSink;
-        BugSplat.SessionReplaySupportCheck originalReplayCheck;
+        BugSplat.ReplaySupportCheck originalReplayCheck;
 
         [SetUp]
         public void SetUp()
@@ -40,7 +40,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             options.CaptureUnobservedTaskExceptions = false;
             directory = Path.Combine(Path.GetTempPath(), "bugsplat-breadcrumb-tests", Guid.NewGuid().ToString("N"));
             originalSink = BugSplat.CreateNativeBreadcrumbSink;
-            originalReplayCheck = BugSplat.IsSessionReplaySupported;
+            originalReplayCheck = BugSplat.IsReplaySupported;
         }
 
         [TearDown]
@@ -48,7 +48,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         {
             BugSplat.Shutdown();
             BugSplat.CreateNativeBreadcrumbSink = originalSink;
-            BugSplat.IsSessionReplaySupported = originalReplayCheck;
+            BugSplat.IsReplaySupported = originalReplayCheck;
             BreadcrumbStore.ResetForTests();
             UnityEngine.Object.DestroyImmediate(options);
             if (Directory.Exists(directory))
@@ -60,7 +60,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         static Bsb1ReadResult Current() => Bsb1Reader.Read(BreadcrumbStore.Snapshot());
 
         [Test]
-        public void Options_ShouldTurnBreadcrumbsOnAndSessionReplayOffByDefault()
+        public void Options_ShouldTurnBreadcrumbsOnAndReplayOffByDefault()
         {
             Assert.True(options.CaptureBreadcrumbs);
             Assert.True(options.CaptureLogMessages);
@@ -69,7 +69,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.True(options.BreadcrumbsForSceneChanges && options.BreadcrumbsForLifecycle && options.BreadcrumbsForLowMemory
                 && options.BreadcrumbsForScreenChanges && options.BreadcrumbsForSlowFrames && options.BreadcrumbsForReachability
                 && options.BreadcrumbsForReports);
-            Assert.False(options.CaptureSessionReplay);
+            Assert.False(options.CaptureReplay);
         }
 
         [Test]
@@ -97,23 +97,23 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void Add_ShouldStampWithTheClockSessionReplayUses()
+        public void Add_ShouldStampWithTheClockReplayUses()
         {
-            BugSplat.IsSessionReplaySupported = (out string reason) =>
+            BugSplat.IsReplaySupported = (out string reason) =>
             {
                 reason = null;
                 return true;
             };
-            options.CaptureSessionReplay = true;
-            options.SessionReplayFrameCount = 2;
+            options.CaptureReplay = true;
+            options.ReplayFrameCount = 2;
             var sut = BugSplat.CreateFromOptions(options);
 
             BugSplatBreadcrumbs.Add("Before the frame");
-            sut.sessionReplay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
             BugSplatBreadcrumbs.Add("After the frame");
 
             var breadcrumbs = Bsb1Reader.Read(sut.GetBreadcrumbsSnapshot());
-            var replayBlob = sut.GetSessionReplaySnapshot();
+            var replayBlob = sut.GetReplaySnapshot();
             var frame = Bsr1Reader.Read(replayBlob).Frames.Single();
             Assert.AreEqual(BitConverter.ToInt64(replayBlob, 56), breadcrumbs.SessionStartUs);
             Assert.AreEqual(BitConverter.ToString(replayBlob, 96, 16).Replace("-", "").ToLowerInvariant(), breadcrumbs.SessionId);
@@ -459,7 +459,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void CreateFromOptions_WithSessionReplayOff_ShouldStillAttachBreadcrumbsNatively()
+        public void CreateFromOptions_WithReplayOff_ShouldStillAttachBreadcrumbsNatively()
         {
             var registered = (IntPtr.Zero, 0);
             BugSplat.CreateNativeBreadcrumbSink = _ => new ReplayMemorySink((name, data, size) =>
@@ -470,7 +470,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.False(sut.SessionReplayEnabled);
+            Assert.False(sut.ReplayEnabled);
             Assert.AreEqual((sut.BreadcrumbsBuffer, sut.BreadcrumbsBufferSize), registered);
             Assert.IsNull(sut.BreadcrumbsFilePath);
         }

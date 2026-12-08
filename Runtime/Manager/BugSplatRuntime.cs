@@ -62,9 +62,9 @@ namespace BugSplatUnity.Runtime.Manager
 		{
 			this.bugSplat = bugSplat;
 
-			if (bugSplat.sessionReplay != null && Application.isPlaying)
+			if (bugSplat.replay != null && Application.isPlaying)
 			{
-				SessionReplayRecorder.Attach(gameObject, bugSplat.sessionReplay);
+				ReplayRecorder.Attach(gameObject, bugSplat.replay);
 			}
 
 			if (bugSplat.breadcrumbSettings.Enabled && Application.isPlaying)

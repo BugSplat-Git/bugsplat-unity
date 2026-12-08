@@ -24,7 +24,7 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal IReportUploadGuardService reportUploadGuardService;
 
-        internal Func<byte[]> sessionReplaySnapshot;
+        internal Func<byte[]> replaySnapshot;
 
         internal Func<byte[]> breadcrumbsSnapshot = BreadcrumbStore.Snapshot;
 
@@ -253,7 +253,7 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
-            var snapshot = sessionReplaySnapshot;
+            var snapshot = replaySnapshot;
             var breadcrumbs = breadcrumbsSnapshot;
             var replayDirectory = snapshot != null || breadcrumbs != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))

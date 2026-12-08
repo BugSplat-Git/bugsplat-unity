@@ -247,72 +247,72 @@ namespace BugSplatUnity
 #endif
 
         /// <summary>
-        /// The directory for the session replay file that native crash reporters read, for every client created
+        /// The directory for the replay file that native crash reporters read, for every client created
         /// after it is set. Set it before BugSplat initializes (from a RuntimeInitializeOnLoadMethod with
         /// AfterAssembliesLoaded, for example) when the player needs it in a particular writable location. Null,
         /// the default, means Application.persistentDataPath, or Application.temporaryCachePath when there is no
         /// persistent data path. Nothing is written there unless a native crash reporter is on.
         /// </summary>
-        public static string SessionReplayDirectoryOverride { get; set; }
+        public static string ReplayDirectoryOverride { get; set; }
 
         /// <summary>
-        /// True when session replay is configured and supported here, so frames are being kept and attached
-        /// to reports. See CaptureSessionReplay on BugSplatOptions.
+        /// True when replay is configured and supported here, so frames are being kept and attached
+        /// to reports. See CaptureReplay on BugSplatOptions.
         /// </summary>
-        public bool SessionReplayEnabled => sessionReplay != null;
+        public bool ReplayEnabled => replay != null;
 
         /// <summary>
-        /// True while session replay capture is paused with PauseSessionReplay.
+        /// True while replay capture is paused with PauseReplay.
         /// </summary>
-        public bool SessionReplayPaused => sessionReplay?.Paused ?? false;
+        public bool ReplayPaused => replay?.Paused ?? false;
 
         /// <summary>
-        /// The start of the session replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
+        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
         /// in native memory that never moves and is never freed while the process runs. A crash handler can copy
-        /// SessionReplayBufferSize bytes from here raw at any time; the format rejects a frame torn by a write in
-        /// progress. IntPtr.Zero when session replay is off.
+        /// ReplayBufferSize bytes from here raw at any time; the format rejects a frame torn by a write in
+        /// progress. IntPtr.Zero when replay is off.
         /// </summary>
-        public IntPtr SessionReplayBuffer => sessionReplay?.Ring.Pointer ?? IntPtr.Zero;
+        public IntPtr ReplayBuffer => replay?.Ring.Pointer ?? IntPtr.Zero;
 
         /// <summary>
-        /// The size of SessionReplayBuffer in bytes, or 0 when session replay is off.
+        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
         /// </summary>
-        public int SessionReplayBufferSize => sessionReplay?.Ring.Size ?? 0;
+        public int ReplayBufferSize => replay?.Ring.Size ?? 0;
 
         /// <summary>
-        /// The file native crash reports attach, kept in step with SessionReplayBuffer, or null when no native
+        /// The file native crash reports attach, kept in step with ReplayBuffer, or null when no native
         /// crash reporter needs one.
         /// </summary>
-        public string SessionReplayFilePath => nativeReplaySinkPath;
+        public string ReplayFilePath => nativeReplaySinkPath;
 
         /// <summary>
-        /// Stop capturing session replay frames, for example while a screen shows chat, account or payment
+        /// Stop capturing replay frames, for example while a screen shows chat, account or payment
         /// details. Frames already captured are kept. Safe to call from any thread, and a no-op when session
         /// replay is off.
         /// </summary>
-        public void PauseSessionReplay()
+        public void PauseReplay()
         {
-            sessionReplay?.Pause();
+            replay?.Pause();
         }
 
         /// <summary>
-        /// Resume session replay capture after PauseSessionReplay.
+        /// Resume replay capture after PauseReplay.
         /// </summary>
-        public void ResumeSessionReplay()
+        public void ResumeReplay()
         {
-            sessionReplay?.Resume();
+            replay?.Resume();
         }
 
         /// <summary>
-        /// A consistent copy of SessionReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
-        /// when session replay is off. Safe to call from any thread.
+        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// when replay is off. Safe to call from any thread.
         /// </summary>
-        public byte[] GetSessionReplaySnapshot()
+        public byte[] GetReplaySnapshot()
         {
-            return sessionReplay?.Ring.Snapshot();
+            return replay?.Ring.Snapshot();
         }
 
-        internal SessionReplay sessionReplay;
+        internal ReplayCapture replay;
         private string nativeReplaySinkPath;
 
         /// <summary>
@@ -520,7 +520,7 @@ namespace BugSplatUnity
                 {
                     nativeCrashReportingEnabled = true;
 
-                    // Ahead of the seeded files: the native list is capped, and session replay frames come last
+                    // Ahead of the seeded files: the native list is capped, and replay frames come last
                     // so they are what is lost if it fills, not Player.log.
                     SetNativePlayerLogAttachment(capturePlayerLog);
 
@@ -781,7 +781,7 @@ namespace BugSplatUnity
             }
 
             // Registered before the native reporter starts, so a crash reported at the next launch
-            // picks up the file the crashed run left behind. Breadcrumbs come before session replay, so on
+            // picks up the file the crashed run left behind. Breadcrumbs come before replay, so on
             // Windows the larger replay file is the one left out if the attachment list is full.
             var breadcrumbSettings = BreadcrumbSettings.From(options);
             breadcrumbSettings.Apply();
@@ -793,8 +793,8 @@ namespace BugSplatUnity
                 nativeAttachments.Add(nativeBreadcrumbSink.AttachmentPath);
             }
 
-            var sessionReplay = CreateSessionReplay(options);
-            var nativeReplaySink = sessionReplay != null
+            var replay = CreateReplay(options);
+            var nativeReplaySink = replay != null
                 ? FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog))
                 : null;
             if (nativeReplaySink?.AttachmentPath != null)
@@ -882,17 +882,17 @@ namespace BugSplatUnity
 
             bugSplat.UseBreadcrumbs(breadcrumbSettings, nativeBreadcrumbSink);
 
-            if (sessionReplay != null)
+            if (replay != null)
             {
-                bugSplat.UseSessionReplay(sessionReplay, nativeReplaySink);
+                bugSplat.UseReplay(replay, nativeReplaySink);
             }
 
             return bugSplat;
         }
 
-        internal delegate bool SessionReplaySupportCheck(out string reason);
+        internal delegate bool ReplaySupportCheck(out string reason);
 
-        internal static SessionReplaySupportCheck IsSessionReplaySupported = SessionReplay.IsSupported;
+        internal static ReplaySupportCheck IsReplaySupported = ReplayCapture.IsSupported;
 
         internal const int WindowsNativeAttachmentLimit = 24;
 
@@ -917,27 +917,27 @@ namespace BugSplatUnity
             return distinct.Count;
         }
 
-        private static SessionReplay CreateSessionReplay(BugSplatOptions options)
+        private static ReplayCapture CreateReplay(BugSplatOptions options)
         {
-            if (!options.CaptureSessionReplay)
+            if (!options.CaptureReplay)
             {
                 return null;
             }
 
-            if (!IsSessionReplaySupported(out var reason))
+            if (!IsReplaySupported(out var reason))
             {
-                Debug.Log($"BugSplat info: session replay is off because {reason}.");
+                Debug.Log($"BugSplat info: replay is off because {reason}.");
                 return null;
             }
 
-            return new SessionReplay(new SessionReplaySettings(
-                options.SessionReplayIntervalMs,
-                options.SessionReplayFrameCount,
-                options.SessionReplaySlotCapacityKB,
-                options.SessionReplayMaxSize));
+            return new ReplayCapture(new ReplaySettings(
+                options.ReplayIntervalMs,
+                options.ReplayFrameCount,
+                options.ReplaySlotCapacityKB,
+                options.ReplayMaxSize));
         }
 
-        // The single place that decides how native crash reports receive session replay. Every bundled native
+        // The single place that decides how native crash reports receive replay. Every bundled native
         // reporter reads files today; one that can copy process memory returns new ReplayMemorySink(...) here.
         internal static Func<BugSplatOptions, IReplaySink> CreateNativeReplaySink = DefaultNativeReplaySink;
 
@@ -946,13 +946,13 @@ namespace BugSplatUnity
 #if UNITY_EDITOR
             return null;
 #elif UNITY_STANDALONE_WIN
-            return options.UseNativeCrashReportingForWindows ? SessionReplay.CreateFileSink(SessionReplayDirectoryOverride) : null;
+            return options.UseNativeCrashReportingForWindows ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_STANDALONE_OSX
-            return options.UseNativeCrashReportingForMac ? SessionReplay.CreateFileSink(SessionReplayDirectoryOverride) : null;
+            return options.UseNativeCrashReportingForMac ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_IOS
-            return options.UseNativeCrashReportingForIos ? SessionReplay.CreateFileSink(SessionReplayDirectoryOverride) : null;
+            return options.UseNativeCrashReportingForIos ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_ANDROID
-            return options.UseNativeCrashReportingForAndroid ? SessionReplay.CreateFileSink(SessionReplayDirectoryOverride) : null;
+            return options.UseNativeCrashReportingForAndroid ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #else
             return null;
 #endif
@@ -960,7 +960,7 @@ namespace BugSplatUnity
 
         internal static IReplaySink FitNativeReplaySink(IReplaySink sink, int? nativeAttachmentLimit, int otherNativeAttachments)
         {
-            return FitNativeSink(sink, nativeAttachmentLimit, otherNativeAttachments, "session replay");
+            return FitNativeSink(sink, nativeAttachmentLimit, otherNativeAttachments, "replay");
         }
 
         internal static IReplaySink FitNativeSink(IReplaySink sink, int? nativeAttachmentLimit, int otherNativeAttachments, string feature)
@@ -975,7 +975,7 @@ namespace BugSplatUnity
         }
 
         // The single place that decides how native crash reports receive breadcrumbs, as CreateNativeReplaySink does
-        // for session replay.
+        // for replay.
         internal static Func<BugSplatOptions, IReplaySink> CreateNativeBreadcrumbSink = DefaultNativeBreadcrumbSink;
 
         private static IReplaySink DefaultNativeBreadcrumbSink(BugSplatOptions options)
@@ -1023,7 +1023,7 @@ namespace BugSplatUnity
             }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-            // The same wait as session replay's: from Android 12 the crashed run's file is read after init returns.
+            // The same wait as replay's: from Android 12 the crashed run's file is read after init returns.
             if (nativeCrashReportingEnabled && AndroidSdkVersion() >= 31 && nativeSink.AttachmentPath != null)
             {
                 pendingBreadcrumbSink = nativeSink;
@@ -1043,14 +1043,14 @@ namespace BugSplatUnity
             }
         }
 
-        internal void UseSessionReplay(SessionReplay replay, IReplaySink nativeSink)
+        internal void UseReplay(ReplayCapture replay, IReplaySink nativeSink)
         {
-            sessionReplay = replay;
+            this.replay = replay;
             nativeReplaySinkPath = nativeSink?.AttachmentPath;
 
             if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
             {
-                dotNetStandardExceptionReporter.sessionReplaySnapshot = () => replay.Ring.Snapshot();
+                dotNetStandardExceptionReporter.replaySnapshot = () => replay.Ring.Snapshot();
             }
 
             if (nativeSink == null)
@@ -1073,7 +1073,7 @@ namespace BugSplatUnity
             if (replay.PreviousRunGraceSeconds <= 0 && !replay.TryAttachPendingSink(out var error))
             {
                 nativeReplaySinkPath = null;
-                Debug.LogWarning($"BugSplat warning: native crash reports will not include session replay: {error.Message}");
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
             }
         }
 

@@ -11,7 +11,7 @@ namespace BugSplatUnity.Runtime.Replay
         void FrameWritten(IntPtr blob, int slotOffset, int slotBytes, int entryOffset);
     }
 
-    internal sealed class SessionReplayRing
+    internal sealed class ReplayRing
     {
         private readonly object gate = new object();
         private readonly IntPtr allocation;
@@ -26,7 +26,7 @@ namespace BugSplatUnity.Runtime.Replay
         public int SlotCount { get; }
         public int SlotCapacity { get; }
 
-        public SessionReplayRing(int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight, long sessionStartUs, Guid sessionId, string sdk = "unity", string sdkVersion = "")
+        public ReplayRing(int slotCount, int slotCapacity, int intervalMs, int maxWidth, int maxHeight, long sessionStartUs, Guid sessionId, string sdk = "unity", string sdkVersion = "")
         {
             if (slotCount < 1 || slotCount > Bsr1.MaxSlots)
             {

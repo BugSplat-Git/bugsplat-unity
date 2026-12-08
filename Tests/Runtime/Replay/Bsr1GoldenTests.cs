@@ -86,7 +86,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Array.Reverse(uuid, 0, 4);
             Array.Reverse(uuid, 4, 2);
             Array.Reverse(uuid, 6, 2);
-            var sut = new SessionReplayRing(
+            var sut = new ReplayRing(
                 h.slotCount, h.slotCapacity, h.intervalMs, h.maxWidth, h.maxHeight,
                 h.sessionStartMicros, new Guid(uuid), h.sdk, h.sdkVersion);
 

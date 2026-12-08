@@ -36,7 +36,7 @@ namespace BugSplatUnity
     /// Breadcrumbs are short markers of what happened before a crash or error ("Level loaded", "Purchase
     /// started"). BugSplat keeps the most recent ones in memory, with the warnings and errors from Unity's log
     /// kept apart so log spam can never push them out, and attaches them to reports as bugsplat-breadcrumbs.bsb.
-    /// Every call is safe from any thread, works before BugSplat initializes, and works with session replay off.
+    /// Every call is safe from any thread, works before BugSplat initializes, and works with replay off.
     /// </summary>
     public static class BugSplatBreadcrumbs
     {
