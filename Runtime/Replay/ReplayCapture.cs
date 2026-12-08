@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BugSplatUnity.Runtime.Replay
 {
-    internal sealed class SessionReplaySettings
+    internal sealed class ReplaySettings
     {
         internal const int DefaultIntervalMs = 1000;
         internal const int DefaultFrameCount = 20;
@@ -21,7 +21,7 @@ namespace BugSplatUnity.Runtime.Replay
         public int SlotCapacity { get; }
         public int MaxSize { get; }
 
-        public SessionReplaySettings(int intervalMs, int frameCount, int slotCapacityKB, int maxSize)
+        public ReplaySettings(int intervalMs, int frameCount, int slotCapacityKB, int maxSize)
         {
             IntervalMs = Math.Max(MinIntervalMs, intervalMs);
             SlotCapacity = Mathf.Clamp(slotCapacityKB, Bsr1.MinSlotCapacity / 1024, Bsr1.MaxSlotCapacity / 1024) * 1024;
@@ -71,12 +71,12 @@ namespace BugSplatUnity.Runtime.Replay
         }
     }
 
-    internal sealed class SessionReplay
+    internal sealed class ReplayCapture
     {
         private volatile bool paused;
 
-        public SessionReplaySettings Settings { get; }
-        public SessionReplayRing Ring { get; }
+        public ReplaySettings Settings { get; }
+        public ReplayRing Ring { get; }
 
         // Attached after PreviousRunGraceSeconds, once the native reporter has read the previous run's copy.
         public IReplaySink PendingSink { get; set; }
@@ -85,10 +85,10 @@ namespace BugSplatUnity.Runtime.Replay
 
         public bool Paused => paused;
 
-        public SessionReplay(SessionReplaySettings settings)
+        public ReplayCapture(ReplaySettings settings)
         {
             Settings = settings;
-            Ring = new SessionReplayRing(
+            Ring = new ReplayRing(
                 settings.FrameCount, settings.SlotCapacity, settings.IntervalMs,
                 settings.MaxSize, settings.MaxSize, DateTime.UtcNow, Guid.NewGuid());
         }

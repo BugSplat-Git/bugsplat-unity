@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace BugSplatUnity.RuntimeTests.Replay
 {
-    public class SessionReplayRingTests
+    public class ReplayRingTests
     {
         const int Capacity = 4096;
 
@@ -34,9 +34,9 @@ namespace BugSplatUnity.RuntimeTests.Replay
             }
         }
 
-        static SessionReplayRing Ring(int slots = 3, int capacity = Capacity)
+        static ReplayRing Ring(int slots = 3, int capacity = Capacity)
         {
-            return new SessionReplayRing(slots, capacity, 1000, 640, 640, SessionStart, Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), "unity", "1.2.3");
+            return new ReplayRing(slots, capacity, 1000, 640, 640, SessionStart, Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), "unity", "1.2.3");
         }
 
         static byte[] Frame(int id, int length = 5)
@@ -52,7 +52,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             return SessionStart.AddSeconds(second);
         }
 
-        static byte[] Raw(SessionReplayRing ring)
+        static byte[] Raw(ReplayRing ring)
         {
             var bytes = new byte[ring.Size];
             Marshal.Copy(ring.Pointer, bytes, 0, ring.Size);
@@ -202,12 +202,12 @@ namespace BugSplatUnity.RuntimeTests.Replay
         {
             var qualities = new List<int>();
 
-            var fits = SessionReplaySettings.EncodeToFit(q => { qualities.Add(q); return new byte[q == SessionReplaySettings.JpegQuality ? 200 : 50]; }, 100);
-            var tooBig = SessionReplaySettings.EncodeToFit(q => new byte[200], 100);
-            var firstTry = SessionReplaySettings.EncodeToFit(q => new byte[80], 100);
+            var fits = ReplaySettings.EncodeToFit(q => { qualities.Add(q); return new byte[q == ReplaySettings.JpegQuality ? 200 : 50]; }, 100);
+            var tooBig = ReplaySettings.EncodeToFit(q => new byte[200], 100);
+            var firstTry = ReplaySettings.EncodeToFit(q => new byte[80], 100);
 
             Assert.AreEqual(50, fits.Length);
-            CollectionAssert.AreEqual(new[] { SessionReplaySettings.JpegQuality, SessionReplaySettings.FallbackJpegQuality }, qualities);
+            CollectionAssert.AreEqual(new[] { ReplaySettings.JpegQuality, ReplaySettings.FallbackJpegQuality }, qualities);
             Assert.IsNull(tooBig);
             Assert.AreEqual(80, firstTry.Length);
         }
@@ -365,21 +365,21 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [Test]
         public void Settings_ShouldClampToTheFormatsLimits()
         {
-            var tiny = new SessionReplaySettings(10, 0, 1, 1);
-            var huge = new SessionReplaySettings(1000, 500, 4096, 99999);
-            var defaults = new SessionReplaySettings(1000, 20, 96, 640);
+            var tiny = new ReplaySettings(10, 0, 1, 1);
+            var huge = new ReplaySettings(1000, 500, 4096, 99999);
+            var defaults = new ReplaySettings(1000, 20, 96, 640);
 
-            Assert.AreEqual(SessionReplaySettings.MinIntervalMs, tiny.IntervalMs);
+            Assert.AreEqual(ReplaySettings.MinIntervalMs, tiny.IntervalMs);
             Assert.AreEqual(1, tiny.FrameCount);
             Assert.AreEqual(4096, tiny.SlotCapacity);
-            Assert.AreEqual(SessionReplaySettings.MinMaxSize, tiny.MaxSize);
+            Assert.AreEqual(ReplaySettings.MinMaxSize, tiny.MaxSize);
             Assert.AreEqual(1024 * 1024, huge.SlotCapacity);
             Assert.AreEqual(15, huge.FrameCount);
             Assert.LessOrEqual(Bsr1.TotalSize(huge.FrameCount, huge.SlotCapacity), 16 * 1024 * 1024);
-            Assert.AreEqual(SessionReplaySettings.MaxMaxSize, huge.MaxSize);
+            Assert.AreEqual(ReplaySettings.MaxMaxSize, huge.MaxSize);
             Assert.AreEqual(20, defaults.FrameCount);
             Assert.AreEqual(96 * 1024, defaults.SlotCapacity);
-            Assert.AreEqual(120, new SessionReplaySettings(1000, 500, 96, 640).FrameCount);
+            Assert.AreEqual(120, new ReplaySettings(1000, 500, 96, 640).FrameCount);
         }
 
         [TestCase(1920, 1080, 640, 640, 360)]
@@ -388,7 +388,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [TestCase(0, 1080, 640, 0, 0)]
         public void ScaleToFit_ShouldKeepAspectWithLongEdgeAtMostMaxSize(int width, int height, int maxSize, int expectedWidth, int expectedHeight)
         {
-            var (scaledWidth, scaledHeight) = SessionReplaySettings.ScaleToFit(width, height, maxSize);
+            var (scaledWidth, scaledHeight) = ReplaySettings.ScaleToFit(width, height, maxSize);
 
             Assert.AreEqual(expectedWidth, scaledWidth);
             Assert.AreEqual(expectedHeight, scaledHeight);

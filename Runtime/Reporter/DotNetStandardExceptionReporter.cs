@@ -23,7 +23,7 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal IReportUploadGuardService reportUploadGuardService;
 
-        internal Func<byte[]> sessionReplaySnapshot;
+        internal Func<byte[]> replaySnapshot;
 
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
@@ -246,7 +246,7 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
-            var snapshot = sessionReplaySnapshot;
+            var snapshot = replaySnapshot;
             var replayDirectory = snapshot != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
@@ -255,7 +255,7 @@ namespace BugSplatUnity.Runtime.Reporter
                 {
                     if (snapshot != null)
                     {
-                        AddSessionReplayAttachment(snapshot, replayDirectory, options);
+                        AddReplayAttachment(snapshot, replayDirectory, options);
                     }
 
                     var result = await exceptionClient.Post(stackTrace, options);
@@ -302,7 +302,7 @@ namespace BugSplatUnity.Runtime.Reporter
         }
 
         // The upload client only zips files, so the in-memory ring is written out once, at send time.
-        internal static void AddSessionReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
+        internal static void AddReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
         {
             try
             {
@@ -319,7 +319,7 @@ namespace BugSplatUnity.Runtime.Reporter
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"BugSplat warning: could not attach session replay frames: {ex.Message}");
+                Debug.LogWarning($"BugSplat warning: could not attach replay frames: {ex.Message}");
             }
         }
 

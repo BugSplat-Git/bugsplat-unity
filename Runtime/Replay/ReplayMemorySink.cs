@@ -19,7 +19,7 @@ namespace BugSplatUnity.Runtime.Replay
         {
             if (!addMemoryAttachment(Bsr1.FileName, blob, size))
             {
-                throw new InvalidOperationException("the native crash reporter did not accept the session replay buffer");
+                throw new InvalidOperationException("the native crash reporter did not accept the replay buffer");
             }
         }
 

@@ -134,20 +134,20 @@ This is on by default. Uncheck **Capture Unobserved Task Exceptions** on your `B
 
 Two things are worth knowing about the timing. The runtime raises this event only when a garbage collection notices the faulted `Task`, so reports arrive well after the failure and a `Task` that is never collected is never reported. And BugSplat deliberately does **not** call `SetObserved()` on these — marking the exception observed would suppress whatever your project does with it next, and reporting a failure must not change whether that failure happens.
 
-## Session Replay
+## Replay
 
-Session replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
+Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
 
-It is off by default. Check **Capture Session Replay** on your `BugSplatOptions` asset to turn it on, and change **Session Replay Interval Ms**, **Session Replay Frame Count** (up to 120), **Session Replay Slot Capacity KB** and **Session Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
+It is off by default. Check **Capture Replay** on your `BugSplatOptions` asset to turn it on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
 
 Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
 
 ```cs
-void OnEnable() => BugSplat.Instance?.PauseSessionReplay();
-void OnDisable() => BugSplat.Instance?.ResumeSessionReplay();
+void OnEnable() => BugSplat.Instance?.PauseReplay();
+void OnDisable() => BugSplat.Instance?.ResumeReplay();
 ```
 
-Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding runs on a background thread. A frame larger than its slot is encoded again at lower quality, and skipped if it still doesn't fit. It runs on any player target that supports asynchronous GPU readback. It turns itself off, with one line in the log, where that isn't true: on WebGL, in batch mode, and on devices without asynchronous GPU readback. It also runs in play mode in the editor. Session replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
+Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding runs on a background thread. A frame larger than its slot is encoded again at lower quality, and skipped if it still doesn't fit. It runs on any player target that supports asynchronous GPU readback. It turns itself off, with one line in the log, where that isn't true: on WebGL, in batch mode, and on devices without asynchronous GPU readback. It also runs in play mode in the editor. Replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
 
 ### Reports
 
@@ -168,10 +168,10 @@ At startup, once the native crash reporter has had the previous run's file, BugS
 
 A package that reports crashes another way can attach the same frames:
 
-- `bugsplat.SessionReplayBuffer` and `bugsplat.SessionReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped.
-- `bugsplat.GetSessionReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
-- `bugsplat.SessionReplayFilePath`: the file native crash reports attach, or null when there is none.
-- `BugSplat.SessionReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
+- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped.
+- `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
+- `bugsplat.ReplayFilePath`: the file native crash reports attach, or null when there is none.
+- `BugSplat.ReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
 
 ## Windows Crashes
 

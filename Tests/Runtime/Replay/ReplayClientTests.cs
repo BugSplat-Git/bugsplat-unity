@@ -14,11 +14,11 @@ using UnityEngine.TestTools;
 
 namespace BugSplatUnity.RuntimeTests.Replay
 {
-    public class SessionReplayClientTests
+    public class ReplayClientTests
     {
         BugSplatOptions options;
         string directory;
-        BugSplat.SessionReplaySupportCheck originalCheck;
+        BugSplat.ReplaySupportCheck originalCheck;
         Func<BugSplatOptions, IReplaySink> originalSink;
 
         static bool Supported(out string reason)
@@ -35,18 +35,18 @@ namespace BugSplatUnity.RuntimeTests.Replay
             options.Application = "application";
             options.Version = "version";
             directory = Path.Combine(Path.GetTempPath(), "bugsplat-replay-tests", Guid.NewGuid().ToString("N"));
-            originalCheck = BugSplat.IsSessionReplaySupported;
-            BugSplat.IsSessionReplaySupported = Supported;
+            originalCheck = BugSplat.IsReplaySupported;
+            BugSplat.IsReplaySupported = Supported;
             originalSink = BugSplat.CreateNativeReplaySink;
-            BugSplat.SessionReplayDirectoryOverride = directory;
+            BugSplat.ReplayDirectoryOverride = directory;
         }
 
         [TearDown]
         public void TearDown()
         {
-            BugSplat.IsSessionReplaySupported = originalCheck;
+            BugSplat.IsReplaySupported = originalCheck;
             BugSplat.CreateNativeReplaySink = originalSink;
-            BugSplat.SessionReplayDirectoryOverride = null;
+            BugSplat.ReplayDirectoryOverride = null;
             UnityEngine.Object.DestroyImmediate(options);
 
             if (Directory.Exists(directory))
@@ -56,70 +56,70 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
-        public void CreateFromOptions_ByDefault_ShouldLeaveSessionReplayOff()
+        public void CreateFromOptions_ByDefault_ShouldLeaveReplayOff()
         {
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.False(options.CaptureSessionReplay);
-            Assert.False(sut.SessionReplayEnabled);
-            Assert.AreEqual(IntPtr.Zero, sut.SessionReplayBuffer);
-            Assert.AreEqual(0, sut.SessionReplayBufferSize);
-            Assert.IsNull(sut.SessionReplayFilePath);
-            Assert.IsNull(sut.GetSessionReplaySnapshot());
-            Assert.DoesNotThrow(() => sut.PauseSessionReplay());
+            Assert.False(options.CaptureReplay);
+            Assert.False(sut.ReplayEnabled);
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.AreEqual(0, sut.ReplayBufferSize);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.IsNull(sut.GetReplaySnapshot());
+            Assert.DoesNotThrow(() => sut.PauseReplay());
         }
 
         [Test]
-        public void CreateFromOptions_WhenUnsupported_ShouldLeaveSessionReplayOff()
+        public void CreateFromOptions_WhenUnsupported_ShouldLeaveReplayOff()
         {
-            BugSplat.IsSessionReplaySupported = (out string reason) =>
+            BugSplat.IsReplaySupported = (out string reason) =>
             {
                 reason = "a test said so";
                 return false;
             };
-            options.CaptureSessionReplay = true;
+            options.CaptureReplay = true;
 
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.False(sut.SessionReplayEnabled);
+            Assert.False(sut.ReplayEnabled);
         }
 
         [Test]
         public void CreateFromOptions_WithoutANativeReporter_ShouldKeepTheRingInMemoryOnly()
         {
             BugSplat.CreateNativeReplaySink = _ => null;
-            options.CaptureSessionReplay = true;
-            options.SessionReplayFrameCount = 5;
-            options.SessionReplaySlotCapacityKB = 8;
+            options.CaptureReplay = true;
+            options.ReplayFrameCount = 5;
+            options.ReplaySlotCapacityKB = 8;
 
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.True(sut.SessionReplayEnabled);
-            Assert.AreNotEqual(IntPtr.Zero, sut.SessionReplayBuffer);
-            Assert.AreEqual(4096 + 5 * 8 * 1024, sut.SessionReplayBufferSize);
-            Assert.IsNull(sut.SessionReplayFilePath);
-            Assert.AreEqual(5u, Bsr1Reader.Read(sut.GetSessionReplaySnapshot()).SlotCount);
+            Assert.True(sut.ReplayEnabled);
+            Assert.AreNotEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.AreEqual(4096 + 5 * 8 * 1024, sut.ReplayBufferSize);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.AreEqual(5u, Bsr1Reader.Read(sut.GetReplaySnapshot()).SlotCount);
             Assert.False(Directory.Exists(directory));
         }
 
         [Test]
         public void CreateFromOptions_WithAFileReadingNativeReporter_ShouldReplaceThePreviousRunsFileBeforeReturning()
         {
-            BugSplat.CreateNativeReplaySink = _ => SessionReplay.CreateFileSink(directory);
+            BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
             var path = Path.Combine(directory, "bugsplat-replay.bsr");
             Directory.CreateDirectory(directory);
             File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
-            options.CaptureSessionReplay = true;
+            options.CaptureReplay = true;
 
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.AreEqual(Path.GetFullPath(path), sut.SessionReplayFilePath);
+            Assert.AreEqual(Path.GetFullPath(path), sut.ReplayFilePath);
             var result = Bsr1Reader.Read(File.ReadAllBytes(path));
             Assert.True(result.IsReplay);
             Assert.IsEmpty(result.Frames);
-            Assert.AreEqual(sut.SessionReplayBufferSize, new FileInfo(path).Length);
+            Assert.AreEqual(sut.ReplayBufferSize, new FileInfo(path).Length);
 
-            sut.sessionReplay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
             Assert.AreEqual(1, Bsr1Reader.Read(File.ReadAllBytes(path)).Frames.Count);
             CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
         }
@@ -133,12 +133,12 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 registered = (data, size);
                 return true;
             });
-            options.CaptureSessionReplay = true;
+            options.CaptureReplay = true;
 
             var sut = BugSplat.CreateFromOptions(options);
 
-            Assert.AreEqual((sut.SessionReplayBuffer, sut.SessionReplayBufferSize), registered);
-            Assert.IsNull(sut.SessionReplayFilePath);
+            Assert.AreEqual((sut.ReplayBuffer, sut.ReplayBufferSize), registered);
+            Assert.IsNull(sut.ReplayFilePath);
             Assert.False(Directory.Exists(directory));
         }
 
@@ -166,33 +166,33 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
-        public void PauseAndResume_ShouldToggleSessionReplayPaused()
+        public void PauseAndResume_ShouldToggleReplayPaused()
         {
-            options.CaptureSessionReplay = true;
+            options.CaptureReplay = true;
             var sut = BugSplat.CreateFromOptions(options);
 
-            sut.PauseSessionReplay();
-            Assert.True(sut.SessionReplayPaused);
+            sut.PauseReplay();
+            Assert.True(sut.ReplayPaused);
 
-            sut.ResumeSessionReplay();
-            Assert.False(sut.SessionReplayPaused);
+            sut.ResumeReplay();
+            Assert.False(sut.ReplayPaused);
         }
 
         [UnityTest]
-        public IEnumerator Post_WithSessionReplay_ShouldAttachOneBlobFromMemoryAtTopLevel()
+        public IEnumerator Post_WithReplay_ShouldAttachOneBlobFromMemoryAtTopLevel()
         {
-            options.CaptureSessionReplay = true;
-            options.SessionReplayFrameCount = 3;
+            options.CaptureReplay = true;
+            options.ReplayFrameCount = 3;
             var bugSplat = BugSplat.CreateFromOptions(options);
-            bugSplat.sessionReplay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
-            bugSplat.sessionReplay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, DateTime.UtcNow);
+            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
+            bugSplat.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, DateTime.UtcNow);
 
             var clientSettings = new WebGLClientSettingsRepository();
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
             var sut = new DotNetStandardExceptionReporter(clientSettings, fakeExceptionClient)
             {
                 reportUploadGuardService = new FakeTrueReportUploadGuardService(),
-                sessionReplaySnapshot = bugSplat.GetSessionReplaySnapshot
+                replaySnapshot = bugSplat.GetReplaySnapshot
             };
 
             string[] attached = null;

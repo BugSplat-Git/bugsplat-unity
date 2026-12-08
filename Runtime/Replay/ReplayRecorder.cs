@@ -9,9 +9,9 @@ using UnityEngine.Rendering;
 namespace BugSplatUnity.Runtime.Replay
 {
     [AddComponentMenu("")]
-    internal sealed class SessionReplayRecorder : MonoBehaviour
+    internal sealed class ReplayRecorder : MonoBehaviour
     {
-        private SessionReplay replay;
+        private ReplayCapture replay;
         private RenderTexture screenTexture;
         private RenderTexture frameTexture;
         private byte[] pixels;
@@ -19,9 +19,9 @@ namespace BugSplatUnity.Runtime.Replay
         private bool loggedWriteError;
         private volatile bool destroyed;
 
-        internal static SessionReplayRecorder Attach(GameObject host, SessionReplay replay)
+        internal static ReplayRecorder Attach(GameObject host, ReplayCapture replay)
         {
-            var recorder = host.AddComponent<SessionReplayRecorder>();
+            var recorder = host.AddComponent<ReplayRecorder>();
             recorder.replay = replay;
             recorder.StartCoroutine(recorder.Run());
             return recorder;
@@ -74,7 +74,7 @@ namespace BugSplatUnity.Runtime.Replay
 
             if (error != null)
             {
-                Debug.LogWarning($"BugSplat warning: native crash reports will not include session replay frames: {error.Message}");
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include replay frames: {error.Message}");
             }
         }
 
@@ -82,7 +82,7 @@ namespace BugSplatUnity.Runtime.Replay
         {
             var screenWidth = Screen.width;
             var screenHeight = Screen.height;
-            var (width, height) = SessionReplaySettings.ScaleToFit(screenWidth, screenHeight, replay.Settings.MaxSize);
+            var (width, height) = ReplaySettings.ScaleToFit(screenWidth, screenHeight, replay.Settings.MaxSize);
             if (width == 0 || height == 0)
             {
                 return;
@@ -130,7 +130,7 @@ namespace BugSplatUnity.Runtime.Replay
             {
                 try
                 {
-                    var jpeg = SessionReplaySettings.EncodeToFit(
+                    var jpeg = ReplaySettings.EncodeToFit(
                         quality => ImageConversion.EncodeArrayToJPG(frame, GraphicsFormat.R8G8B8A8_UNorm, (uint)width, (uint)height, 0, quality),
                         ring.SlotCapacity);
                     if (jpeg != null)
@@ -143,7 +143,7 @@ namespace BugSplatUnity.Runtime.Replay
                     if (!loggedWriteError)
                     {
                         loggedWriteError = true;
-                        Debug.LogWarning($"BugSplat warning: could not write a session replay frame: {ex.Message}");
+                        Debug.LogWarning($"BugSplat warning: could not write a replay frame: {ex.Message}");
                     }
                 }
                 finally
@@ -168,7 +168,7 @@ namespace BugSplatUnity.Runtime.Replay
 
             texture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
             {
-                name = "BugSplat Session Replay",
+                name = "BugSplat Replay",
                 hideFlags = HideFlags.HideAndDontSave
             };
             texture.Create();
