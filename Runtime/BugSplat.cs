@@ -264,15 +264,29 @@ namespace BugSplatUnity
         public bool ReplayPaused => replay?.Paused ?? false;
 
         /// <summary>
-        /// IntPtr.Zero. bugsplat-native keeps the frames and attaches them to every report itself, so there is no
-        /// buffer for another crash handler to copy. Kept so code written for earlier versions compiles.
+        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames, in the
+        /// native memory bugsplat-native writes. A crash handler can copy ReplayBufferSize bytes from here raw at
+        /// any time; the format rejects a frame torn by a write in progress. Read it when you copy, not earlier: the
+        /// memory is never freed, but a new recording moves the frames elsewhere. IntPtr.Zero when replay is off.
         /// </summary>
-        public IntPtr ReplayBuffer => IntPtr.Zero;
+        public IntPtr ReplayBuffer => replay != null ? NativeRings.Buffer(true, out _) : IntPtr.Zero;
 
         /// <summary>
-        /// 0, as ReplayBuffer is IntPtr.Zero.
+        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
         /// </summary>
-        public int ReplayBufferSize => 0;
+        public int ReplayBufferSize
+        {
+            get
+            {
+                if (replay == null)
+                {
+                    return 0;
+                }
+
+                NativeRings.Buffer(true, out var size);
+                return size;
+            }
+        }
 
         /// <summary>
         /// Null: bugsplat-native reads the frames from memory, so no file is kept.
@@ -297,12 +311,12 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// Null. bugsplat-native attaches the frames to every report itself. Kept so code written for earlier
-        /// versions compiles.
+        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// when replay is off. Safe to call from any thread.
         /// </summary>
         public byte[] GetReplaySnapshot()
         {
-            return null;
+            return replay != null ? NativeRings.Snapshot(true) : null;
         }
 
         internal ReplayCapture replay;
@@ -314,15 +328,24 @@ namespace BugSplatUnity
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
         /// <summary>
-        /// IntPtr.Zero. bugsplat-native keeps the breadcrumbs and attaches them to every report itself, so there is no
-        /// buffer for another crash handler to copy. Kept so code written for earlier versions compiles.
+        /// The start of the breadcrumbs buffer: one bugsplat-breadcrumbs.bsb blob holding the most recent breadcrumbs
+        /// and log messages, in native memory that never moves and is never freed while the process runs. A crash
+        /// handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format rejects an entry torn
+        /// by a write in progress. IntPtr.Zero when breadcrumbs are off.
         /// </summary>
-        public IntPtr BreadcrumbsBuffer => IntPtr.Zero;
+        public IntPtr BreadcrumbsBuffer => NativeRings.Buffer(false, out _);
 
         /// <summary>
-        /// 0, as BreadcrumbsBuffer is IntPtr.Zero.
+        /// The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
         /// </summary>
-        public int BreadcrumbsBufferSize => 0;
+        public int BreadcrumbsBufferSize
+        {
+            get
+            {
+                NativeRings.Buffer(false, out var size);
+                return size;
+            }
+        }
 
         /// <summary>
         /// Null: bugsplat-native reads the breadcrumbs from memory, so no file is kept.
@@ -330,12 +353,12 @@ namespace BugSplatUnity
         public string BreadcrumbsFilePath => null;
 
         /// <summary>
-        /// Null. bugsplat-native attaches the breadcrumbs to every report itself. Kept so code written for earlier
-        /// versions compiles.
+        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as bugsplat-breadcrumbs.bsb, or null
+        /// when breadcrumbs are off or none have been added. Safe to call from any thread.
         /// </summary>
         public byte[] GetBreadcrumbsSnapshot()
         {
-            return null;
+            return NativeRings.Snapshot(false);
         }
 
         internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();

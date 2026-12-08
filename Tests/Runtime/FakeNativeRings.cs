@@ -26,6 +26,13 @@ namespace BugSplatUnity.RuntimeTests
         public bool Replay = true;
         public Exception Throw;
         public int ReplayBeginResult;
+        public byte[] BreadcrumbRegion;
+        public byte[] ReplayRegion;
+        public IntPtr RegionPointer = new IntPtr(0x10000);
+        public bool BreadcrumbsAreEmpty;
+        public byte[] RegionAfterSizeQuery;
+        public int SnapshotCalls;
+        public Exception ThrowFromRegions;
 
         public bool HasCapability(BugSplatNative.Capability capability) =>
             capability == BugSplatNative.Capability.Breadcrumbs ? Breadcrumbs :
@@ -70,6 +77,35 @@ namespace BugSplatUnity.RuntimeTests
         public void ReplayEnd()
         {
         }
+
+        public int Buffer(bool replay, out IntPtr data, out UIntPtr size)
+        {
+            if (ThrowFromRegions != null) throw ThrowFromRegions;
+            var region = replay ? ReplayRegion : BreadcrumbRegion;
+            data = region == null ? IntPtr.Zero : RegionPointer;
+            size = (UIntPtr)(region?.Length ?? 0);
+            return region == null ? (int)BugSplatNative.Result.NotInitialized : 0;
+        }
+
+        public int Snapshot(bool replay, byte[] output, out UIntPtr size)
+        {
+            if (ThrowFromRegions != null) throw ThrowFromRegions;
+            SnapshotCalls++;
+            var region = replay ? ReplayRegion : BreadcrumbRegion;
+            size = (UIntPtr)(region?.Length ?? 0);
+            if (region == null) return (int)BugSplatNative.Result.NotInitialized;
+            if (output == null && RegionAfterSizeQuery != null)
+            {
+                if (replay) ReplayRegion = RegionAfterSizeQuery; else BreadcrumbRegion = RegionAfterSizeQuery;
+                RegionAfterSizeQuery = null;
+            }
+
+            if (output == null || output.Length < region.Length) return (int)BugSplatNative.Result.LimitExceeded;
+            Array.Copy(region, output, region.Length);
+            return 0;
+        }
+
+        public bool BreadcrumbsEmpty(byte[] data) => BreadcrumbsAreEmpty;
 
         static int Length(ReadOnlySpan<byte> text)
         {

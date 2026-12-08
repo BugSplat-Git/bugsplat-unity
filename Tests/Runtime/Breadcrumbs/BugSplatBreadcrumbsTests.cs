@@ -39,6 +39,14 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
         FakeNativeRings.Entry Single() => rings.Entries.Single();
 
+        BugSplat CreateWithNative()
+        {
+            var sut = new BugSplat("database", "application", "version");
+            NativeRings.ResetForTests(rings);
+            NativeRings.Started(true, true);
+            return sut;
+        }
+
         [Test]
         public void Options_ShouldTurnBreadcrumbsOnAndReplayOffByDefault()
         {
@@ -358,7 +366,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void CreateFromOptions_InTheEditor_ShouldLeaveBreadcrumbsOffAndKeepTheMembersThatHaveNoNativeCounterpart()
+        public void CreateFromOptions_InTheEditor_ShouldLeaveBreadcrumbsOffAndTheirBufferEmpty()
         {
             var options = ScriptableObject.CreateInstance<BugSplatOptions>();
             try
@@ -381,6 +389,49 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             {
                 UnityEngine.Object.DestroyImmediate(options);
             }
+        }
+
+        [Test]
+        public void BreadcrumbsBuffer_ShouldBeTheNativeLiveRegion()
+        {
+            var sut = CreateWithNative();
+            rings.BreadcrumbRegion = new byte[] { 1, 2, 3 };
+
+            Assert.AreEqual(rings.RegionPointer, sut.BreadcrumbsBuffer);
+            Assert.AreEqual(3, sut.BreadcrumbsBufferSize);
+            Assert.IsNull(sut.BreadcrumbsFilePath);
+        }
+
+        [Test]
+        public void GetBreadcrumbsSnapshot_ShouldCopyTheNativeRegion()
+        {
+            var sut = CreateWithNative();
+            rings.BreadcrumbRegion = new byte[] { 1, 2, 3 };
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, sut.GetBreadcrumbsSnapshot());
+        }
+
+        [Test]
+        public void GetBreadcrumbsSnapshot_WhenNoBreadcrumbHasBeenAdded_ShouldBeNull()
+        {
+            var sut = CreateWithNative();
+            rings.BreadcrumbRegion = new byte[] { 1, 2, 3 };
+            rings.BreadcrumbsAreEmpty = true;
+
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
+            Assert.AreEqual(rings.RegionPointer, sut.BreadcrumbsBuffer);
+        }
+
+        [Test]
+        public void BreadcrumbMembers_WhenTheNativeLibraryPredatesThem_ShouldReturnNothing()
+        {
+            var sut = CreateWithNative();
+            rings.BreadcrumbRegion = new byte[] { 1, 2, 3 };
+            rings.ThrowFromRegions = new DllNotFoundException("bugsplat");
+
+            Assert.AreEqual(IntPtr.Zero, sut.BreadcrumbsBuffer);
+            Assert.AreEqual(0, sut.BreadcrumbsBufferSize);
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
         }
 
         [Test]

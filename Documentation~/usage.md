@@ -183,7 +183,12 @@ Breadcrumbs need native crash reporting, so they are off in the editor, on WebGL
 
 ### For add-on packages
 
-The native crash reporter attaches breadcrumbs to every report itself, so there is no copy for another crash handler. `bugsplat.BreadcrumbsBuffer`, `bugsplat.BreadcrumbsBufferSize`, `bugsplat.BreadcrumbsFilePath`, `bugsplat.GetBreadcrumbsSnapshot()` and `BugSplat.BreadcrumbsDirectoryOverride` are kept so code written for 5.x still compiles. They return `IntPtr.Zero`, `0` and `null`, and the override has no effect.
+The native crash reporter attaches breadcrumbs to every report itself. A package that builds its own crash reports can attach the same file:
+
+- `bugsplat.BreadcrumbsBuffer` and `bugsplat.BreadcrumbsBufferSize`: the breadcrumbs as one blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time; an entry torn by a write in progress fails its checksum and is skipped.
+- `bugsplat.GetBreadcrumbsSnapshot()`: a copy of the blob, ready to attach as `bugsplat-breadcrumbs.bsb`, or null when no breadcrumb has been added.
+
+`bugsplat.BreadcrumbsFilePath` and `BugSplat.BreadcrumbsDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
 
 ## Replay
 
@@ -208,7 +213,12 @@ Replay turns itself off, with one line in the log, where it can't run: in the ed
 
 ### For add-on packages
 
-The native crash reporter attaches the frames to every report itself, so there is no copy for another crash handler. `bugsplat.ReplayBuffer`, `bugsplat.ReplayBufferSize`, `bugsplat.ReplayFilePath`, `bugsplat.GetReplaySnapshot()` and `BugSplat.ReplayDirectoryOverride` are kept so code written for 5.x still compiles. They return `IntPtr.Zero`, `0` and `null`, and the override has no effect.
+The native crash reporter attaches the frames to every report itself. A package that builds its own crash reports can attach the same file:
+
+- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped. Read both when you copy rather than keeping them: the memory stays valid, but it is no longer written once replay starts again.
+- `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
+
+`bugsplat.ReplayFilePath` and `BugSplat.ReplayDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
 
 ## Native Crashes, Hangs and Captures
 

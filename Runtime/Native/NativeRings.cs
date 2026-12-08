@@ -20,6 +20,9 @@ namespace BugSplatUnity.Runtime.Native
 		long SessionClockUs();
 		int ReplayAddFrame(byte[] jpeg, int width, int height, long captureTimeUs);
 		void ReplayEnd();
+		int Buffer(bool replay, out IntPtr data, out UIntPtr size);
+		int Snapshot(bool replay, byte[] output, out UIntPtr size);
+		bool BreadcrumbsEmpty(byte[] data);
 	}
 
 	// Breadcrumbs, log lines and replay frames go straight to bugsplat-native, which keeps the rings,
@@ -241,6 +244,74 @@ namespace BugSplatUnity.Runtime.Native
 			}
 		}
 
+		// The live region bugsplat-native writes, or IntPtr.Zero and 0 when there is none.
+		public static IntPtr Buffer(bool replay, out int size)
+		{
+			size = 0;
+			var rings = Rings;
+			if (rings == null || !(replay ? replayCapable : breadcrumbs == On))
+			{
+				return IntPtr.Zero;
+			}
+
+			try
+			{
+				if (rings.Buffer(replay, out var data, out var length) != (int)BugSplatNative.Result.Ok || data == IntPtr.Zero)
+				{
+					return IntPtr.Zero;
+				}
+
+				size = (int)length;
+				return data;
+			}
+			catch (Exception ex) when (ex is EntryPointNotFoundException || ex is DllNotFoundException)
+			{
+				return IntPtr.Zero;
+			}
+		}
+
+		// A consistent copy, or null when there is no region or, for breadcrumbs, no entry in it.
+		public static byte[] Snapshot(bool replay)
+		{
+			var rings = Rings;
+			if (rings == null || !(replay ? replayCapable : breadcrumbs == On))
+			{
+				return null;
+			}
+
+			try
+			{
+				byte[] copy = null;
+				for (var attempt = 0; attempt < 3; attempt++)
+				{
+					var result = (BugSplatNative.Result)rings.Snapshot(replay, copy, out var size);
+					if (result == BugSplatNative.Result.Ok && copy != null)
+					{
+						if ((int)size < copy.Length)
+						{
+							Array.Resize(ref copy, (int)size);
+						}
+
+						return copy.Length > 0 && (replay || !rings.BreadcrumbsEmpty(copy)) ? copy : null;
+					}
+
+					if (result != BugSplatNative.Result.Ok && result != BugSplatNative.Result.LimitExceeded || (int)size == 0)
+					{
+						return null;
+					}
+
+					// Asked with no buffer, or the region was replaced by a larger one in between.
+					copy = new byte[(int)size];
+				}
+
+				return null;
+			}
+			catch (Exception ex) when (ex is EntryPointNotFoundException || ex is DllNotFoundException)
+			{
+				return null;
+			}
+		}
+
 		// Tests only: back to the state of a process that has not started BugSplat.
 		internal static void ResetForTests(INativeRings rings)
 		{
@@ -272,6 +343,19 @@ namespace BugSplatUnity.Runtime.Native
 			public long SessionClockUs() => BugSplatNative.bugsplat_session_clock_us();
 
 			public void ReplayEnd() => BugSplatNative.bugsplat_replay_end();
+
+			public int Buffer(bool replay, out IntPtr data, out UIntPtr size) =>
+				replay ? BugSplatNative.bugsplat_replay_buffer(out data, out size) : BugSplatNative.bugsplat_breadcrumbs_buffer(out data, out size);
+
+			public int Snapshot(bool replay, byte[] output, out UIntPtr size)
+			{
+				var capacity = (UIntPtr)(output?.Length ?? 0);
+				return replay
+					? BugSplatNative.bugsplat_replay_snapshot(output, capacity, out size)
+					: BugSplatNative.bugsplat_breadcrumbs_snapshot(output, capacity, out size);
+			}
+
+			public bool BreadcrumbsEmpty(byte[] data) => BugSplatNative.bugsplat_breadcrumbs_empty(data, (UIntPtr)data.Length) != 0;
 		}
 #endif
 	}

@@ -126,6 +126,11 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_begin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_add_frame(byte[] jpeg, UIntPtr size, uint width, uint height, long captureTimeUs);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_replay_end();
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_breadcrumbs_buffer(out IntPtr data, out UIntPtr size);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_buffer(out IntPtr data, out UIntPtr size);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_breadcrumbs_snapshot(byte[] output, UIntPtr capacity, out UIntPtr size);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_snapshot(byte[] output, UIntPtr capacity, out UIntPtr size);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_breadcrumbs_empty(byte[] data, UIntPtr size);
 
 		// ---- hang detection ----
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_heartbeat();

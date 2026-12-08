@@ -162,14 +162,71 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
-        public void MembersWithNoNativeCounterpart_ShouldReturnNothing()
+        public void ReplayBuffer_ShouldBeTheNativeLiveRegion()
+        {
+            var sut = CreateWithNative();
+            sut.UseReplay(Capture());
+            rings.ReplayRegion = new byte[] { 1, 2, 3, 4 };
+
+            Assert.AreEqual(rings.RegionPointer, sut.ReplayBuffer);
+            Assert.AreEqual(4, sut.ReplayBufferSize);
+            Assert.IsNull(sut.ReplayFilePath);
+        }
+
+        [Test]
+        public void GetReplaySnapshot_ShouldCopyTheNativeRegion()
+        {
+            var sut = CreateWithNative();
+            sut.UseReplay(Capture());
+            rings.ReplayRegion = new byte[] { 1, 2, 3, 4 };
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, sut.GetReplaySnapshot());
+        }
+
+        [Test]
+        public void GetReplaySnapshot_WhenTheRegionGrowsBetweenCalls_ShouldAskAgain()
+        {
+            var sut = CreateWithNative();
+            sut.UseReplay(Capture());
+            rings.ReplayRegion = new byte[] { 1, 2 };
+            rings.RegionAfterSizeQuery = new byte[] { 1, 2, 3, 4, 5 };
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, sut.GetReplaySnapshot());
+            Assert.AreEqual(3, rings.SnapshotCalls);
+        }
+
+        [Test]
+        public void ReplayMembers_WhenReplayIsOff_ShouldReturnNothing()
+        {
+            var sut = CreateWithNative();
+            rings.ReplayRegion = new byte[] { 1, 2, 3, 4 };
+
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.AreEqual(0, sut.ReplayBufferSize);
+            Assert.IsNull(sut.GetReplaySnapshot());
+        }
+
+        [Test]
+        public void ReplayMembers_WhenTheNativeLibraryHasNoRegion_ShouldReturnNothing()
         {
             var sut = CreateWithNative();
             sut.UseReplay(Capture());
 
             Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
             Assert.AreEqual(0, sut.ReplayBufferSize);
-            Assert.IsNull(sut.ReplayFilePath);
+            Assert.IsNull(sut.GetReplaySnapshot());
+        }
+
+        [Test]
+        public void ReplayMembers_WhenTheNativeLibraryPredatesThem_ShouldReturnNothing()
+        {
+            var sut = CreateWithNative();
+            sut.UseReplay(Capture());
+            rings.ReplayRegion = new byte[] { 1, 2, 3, 4 };
+            rings.ThrowFromRegions = new EntryPointNotFoundException("bugsplat_replay_buffer");
+
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.AreEqual(0, sut.ReplayBufferSize);
             Assert.IsNull(sut.GetReplaySnapshot());
         }
 

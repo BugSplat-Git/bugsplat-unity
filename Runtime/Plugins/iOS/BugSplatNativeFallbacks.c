@@ -14,3 +14,8 @@ __attribute__((weak)) int bugsplat_replay_begin(uint32_t slot_count, uint32_t sl
 __attribute__((weak)) int bugsplat_replay_add_frame(const void* jpeg, size_t size, uint32_t width, uint32_t height, int64_t capture_time_us) { return BUGSPLAT_ERR_UNSUPPORTED; }
 __attribute__((weak)) int64_t bugsplat_session_clock_us(void) { return 0; }
 __attribute__((weak)) void bugsplat_replay_end(void) {}
+__attribute__((weak)) int bugsplat_breadcrumbs_buffer(const void** data, size_t* size) { *data = NULL; *size = 0; return BUGSPLAT_ERR_UNSUPPORTED; }
+__attribute__((weak)) int bugsplat_replay_buffer(const void** data, size_t* size) { *data = NULL; *size = 0; return BUGSPLAT_ERR_UNSUPPORTED; }
+__attribute__((weak)) int bugsplat_breadcrumbs_snapshot(void* out, size_t capacity, size_t* size) { *size = 0; return BUGSPLAT_ERR_UNSUPPORTED; }
+__attribute__((weak)) int bugsplat_replay_snapshot(void* out, size_t capacity, size_t* size) { *size = 0; return BUGSPLAT_ERR_UNSUPPORTED; }
+__attribute__((weak)) int bugsplat_breadcrumbs_empty(const void* data, size_t size) { return 0; }
