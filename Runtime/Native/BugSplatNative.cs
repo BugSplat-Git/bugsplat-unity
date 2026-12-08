@@ -121,9 +121,10 @@ namespace BugSplatUnity.Runtime.Native
 		// Blittable on purpose: callers pass NUL-terminated UTF-8 they encoded into stack memory, so
 		// adding a breadcrumb allocates nothing.
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_breadcrumb_ex(ref byte category, int level, ref byte message, ref byte dataJson);
-		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_log_line(ref byte category, int level, ref byte message);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_log_line(ref byte category, int level, ref byte message, ref byte dataJson);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern long bugsplat_session_clock_us();
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_begin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight);
-		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_add_frame(byte[] jpeg, UIntPtr size, uint width, uint height);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_add_frame(byte[] jpeg, UIntPtr size, uint width, uint height, long captureTimeUs);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_replay_end();
 
 		// ---- hang detection ----

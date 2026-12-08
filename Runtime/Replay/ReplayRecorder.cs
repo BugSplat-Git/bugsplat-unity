@@ -67,6 +67,7 @@ namespace BugSplatUnity.Runtime.Replay
             screenTexture = EnsureTexture(screenTexture, screenWidth, screenHeight);
             frameTexture = EnsureTexture(frameTexture, width, height);
 
+            var capturedUs = NativeRings.SessionClockUs();
             ScreenCapture.CaptureScreenshotIntoRenderTexture(screenTexture);
 
             // The back buffer comes back upside down on APIs whose texture origin is the top left.
@@ -80,10 +81,10 @@ namespace BugSplatUnity.Runtime.Replay
             }
 
             Volatile.Write(ref busy, 1);
-            AsyncGPUReadback.Request(frameTexture, 0, TextureFormat.RGBA32, request => OnReadback(request, width, height));
+            AsyncGPUReadback.Request(frameTexture, 0, TextureFormat.RGBA32, request => OnReadback(request, width, height, capturedUs));
         }
 
-        private void OnReadback(AsyncGPUReadbackRequest request, int width, int height)
+        private void OnReadback(AsyncGPUReadbackRequest request, int width, int height, long capturedUs)
         {
             if (destroyed || request.hasError || replay.Paused)
             {
@@ -110,7 +111,7 @@ namespace BugSplatUnity.Runtime.Replay
                         slotCapacity);
                     if (jpeg != null)
                     {
-                        var result = NativeRings.AddFrame(jpeg, width, height);
+                        var result = NativeRings.AddFrame(jpeg, width, height, capturedUs);
                         if (result != BugSplatNative.Result.Ok)
                         {
                             throw new InvalidOperationException($"the native library returned {result}");

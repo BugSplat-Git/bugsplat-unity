@@ -64,19 +64,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             }
 
             var category = LogCategory;
-            if (beforeAdd != null)
+            IReadOnlyDictionary<string, string> data = null;
+            if (beforeAdd != null && !Filter(true, ref message, ref category, level, ref data))
             {
-                IReadOnlyDictionary<string, string> data = null;
-                if (!Filter(true, ref message, ref category, level, ref data))
-                {
-                    return;
-                }
+                return;
             }
 
-            NativeRings.AddLogLine(category, level, message);
+            NativeRings.AddLogLine(category, level, message, data);
         }
 
-        // A log line keeps no data, so data a filter sets on one is dropped.
         private static bool Filter(bool isLogLine, ref string message, ref string category, BugSplatBreadcrumbLevel level,
             ref IReadOnlyDictionary<string, string> data)
         {

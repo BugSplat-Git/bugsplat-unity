@@ -3,6 +3,7 @@
 #endif
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using BugSplatUnity.Runtime.Breadcrumbs;
@@ -14,9 +15,10 @@ namespace BugSplatUnity.Runtime.Native
 	{
 		bool HasCapability(BugSplatNative.Capability capability);
 		int AddBreadcrumb(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message, ReadOnlySpan<byte> data);
-		int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message);
+		int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message, ReadOnlySpan<byte> data);
 		int ReplayBegin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight);
-		int ReplayAddFrame(byte[] jpeg, int width, int height);
+		long SessionClockUs();
+		int ReplayAddFrame(byte[] jpeg, int width, int height, long captureTimeUs);
 		void ReplayEnd();
 	}
 
@@ -88,6 +90,16 @@ namespace BugSplatUnity.Runtime.Native
 
 		public static void AddBreadcrumb(string category, BugSplatBreadcrumbLevel level, string message, IReadOnlyDictionary<string, string> data)
 		{
+			Add(false, category, level, message, data);
+		}
+
+		public static void AddLogLine(string category, BugSplatBreadcrumbLevel level, string message, IReadOnlyDictionary<string, string> data)
+		{
+			Add(true, category, level, message, data);
+		}
+
+		private static void Add(bool logLine, string category, BugSplatBreadcrumbLevel level, string message, IReadOnlyDictionary<string, string> data)
+		{
 			var rings = Rings;
 			if (rings == null || breadcrumbs == Off)
 			{
@@ -97,76 +109,66 @@ namespace BugSplatUnity.Runtime.Native
 			Span<byte> categoryBytes = stackalloc byte[CategoryBytes + 1];
 			Span<byte> messageBytes = stackalloc byte[MessageBytes + 1];
 			Span<byte> dataBytes = stackalloc byte[DataBytes + 1];
-			Utf8.EncodeTerminated(category, categoryBytes);
-			Utf8.EncodeTerminated(message ?? string.Empty, messageBytes);
-			EncodeData(data, dataBytes);
-
+			byte[] rented = null;
 			try
 			{
-				rings.AddBreadcrumb(categoryBytes, (int)level, messageBytes, dataBytes);
-			}
-			catch (Exception ex) when (ex is EntryPointNotFoundException || ex is DllNotFoundException)
-			{
-				breadcrumbs = Off;
-			}
-		}
-
-		public static void AddLogLine(string category, BugSplatBreadcrumbLevel level, string message)
-		{
-			var rings = Rings;
-			if (rings == null || breadcrumbs == Off)
-			{
-				return;
-			}
-
-			Span<byte> messageBytes = stackalloc byte[MessageBytes + 1];
-			Utf8.EncodeTerminated(message ?? string.Empty, messageBytes);
-
-			try
-			{
-				if (ReferenceEquals(category, BreadcrumbStore.LogCategory))
+				if (logLine && ReferenceEquals(category, BreadcrumbStore.LogCategory))
 				{
-					rings.AddLogLine(logCategory, (int)level, messageBytes);
+					categoryBytes = logCategory;
 				}
 				else
 				{
-					Span<byte> categoryBytes = stackalloc byte[CategoryBytes + 1];
 					Utf8.EncodeTerminated(category, categoryBytes);
-					rings.AddLogLine(categoryBytes, (int)level, messageBytes);
+				}
+
+				Utf8.EncodeTerminated(message ?? string.Empty, messageBytes);
+				if (!EncodeData(data, dataBytes))
+				{
+					// Too big for any entry, but bugsplat-native is what drops it and flags the entry.
+					rented = ArrayPool<byte>.Shared.Rent(Utf8.JsonMaxBytes(data) + 1);
+					dataBytes = rented;
+					EncodeData(data, dataBytes);
+				}
+
+				if (logLine)
+				{
+					rings.AddLogLine(categoryBytes, (int)level, messageBytes, dataBytes);
+				}
+				else
+				{
+					rings.AddBreadcrumb(categoryBytes, (int)level, messageBytes, dataBytes);
 				}
 			}
 			catch (Exception ex) when (ex is EntryPointNotFoundException || ex is DllNotFoundException)
 			{
 				breadcrumbs = Off;
 			}
+			finally
+			{
+				if (rented != null)
+				{
+					ArrayPool<byte>.Shared.Return(rented);
+				}
+			}
 		}
 
-		internal static void EncodeData(IReadOnlyDictionary<string, string> data, Span<byte> destination)
+		// False when the object does not fit; the destination then holds nothing usable.
+		internal static bool EncodeData(IReadOnlyDictionary<string, string> data, Span<byte> destination)
 		{
 			if (data == null)
 			{
 				destination[0] = 0;
-				return;
+				return true;
 			}
 
-			var body = destination.Slice(0, destination.Length - 1);
-			var length = Utf8.EncodeJson(data, body);
+			var length = Utf8.EncodeJson(data, destination.Slice(0, destination.Length - 1));
 			if (length < 0)
 			{
-				// An object longer than any entry, so bugsplat-native drops the data and flags the
-				// entry, as it does for data that does not fit. Never a cut piece of the real object.
-				body[0] = (byte)'{';
-				body[1] = (byte)'"';
-				body[2] = (byte)'"';
-				body[3] = (byte)':';
-				body[4] = (byte)'"';
-				body.Slice(5, body.Length - 7).Fill((byte)' ');
-				body[body.Length - 2] = (byte)'"';
-				body[body.Length - 1] = (byte)'}';
-				length = body.Length;
+				return false;
 			}
 
 			destination[length] = 0;
+			return true;
 		}
 
 		// False when the library cannot record here; the caller then leaves replay off.
@@ -204,7 +206,14 @@ namespace BugSplatUnity.Runtime.Native
 			}
 		}
 
-		public static BugSplatNative.Result AddFrame(byte[] jpeg, int width, int height)
+		// 0, which bugsplat-native reads as now, when replay is off.
+		public static long SessionClockUs()
+		{
+			var rings = Rings;
+			return rings == null || !replayCapable ? 0 : rings.SessionClockUs();
+		}
+
+		public static BugSplatNative.Result AddFrame(byte[] jpeg, int width, int height, long captureTimeUs)
 		{
 			var rings = Rings;
 			if (rings == null || !replayCapable)
@@ -212,7 +221,7 @@ namespace BugSplatUnity.Runtime.Native
 				return BugSplatNative.Result.Unsupported;
 			}
 
-			return (BugSplatNative.Result)rings.ReplayAddFrame(jpeg, width, height);
+			return (BugSplatNative.Result)rings.ReplayAddFrame(jpeg, width, height, captureTimeUs);
 		}
 
 		public static void EndReplay()
@@ -250,14 +259,17 @@ namespace BugSplatUnity.Runtime.Native
 				BugSplatNative.bugsplat_add_breadcrumb_ex(ref MemoryMarshal.GetReference(category), level,
 					ref MemoryMarshal.GetReference(message), ref MemoryMarshal.GetReference(data));
 
-			public int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message) =>
-				BugSplatNative.bugsplat_add_log_line(ref MemoryMarshal.GetReference(category), level, ref MemoryMarshal.GetReference(message));
+			public int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message, ReadOnlySpan<byte> data) =>
+				BugSplatNative.bugsplat_add_log_line(ref MemoryMarshal.GetReference(category), level,
+					ref MemoryMarshal.GetReference(message), ref MemoryMarshal.GetReference(data));
 
 			public int ReplayBegin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight) =>
 				BugSplatNative.bugsplat_replay_begin(slotCount, slotCapacity, intervalMs, maxWidth, maxHeight);
 
-			public int ReplayAddFrame(byte[] jpeg, int width, int height) =>
-				BugSplatNative.bugsplat_replay_add_frame(jpeg, (UIntPtr)jpeg.Length, (uint)width, (uint)height);
+			public int ReplayAddFrame(byte[] jpeg, int width, int height, long captureTimeUs) =>
+				BugSplatNative.bugsplat_replay_add_frame(jpeg, (UIntPtr)jpeg.Length, (uint)width, (uint)height, captureTimeUs);
+
+			public long SessionClockUs() => BugSplatNative.bugsplat_session_clock_us();
 
 			public void ReplayEnd() => BugSplatNative.bugsplat_replay_end();
 		}

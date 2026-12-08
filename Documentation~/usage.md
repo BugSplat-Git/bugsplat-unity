@@ -162,7 +162,7 @@ BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOp
 
 Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. Turn off **Capture Breadcrumbs** to stop all of it.
 
-To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread. A log message keeps no data, so `Data` set on one is ignored:
+To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread.:
 
 ```cs
 BugSplatBreadcrumbs.BeforeAdd = entry =>

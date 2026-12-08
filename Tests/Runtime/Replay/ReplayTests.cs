@@ -126,15 +126,27 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
-        public void AddFrame_ShouldHandTheEncodedFrameToTheNativeSdk()
+        public void AddFrame_ShouldHandTheEncodedFrameAndItsCaptureTimeToTheNativeSdk()
         {
             NativeRings.ResetForTests(rings);
             NativeRings.Started(true, true);
+            var captured = NativeRings.SessionClockUs();
+            rings.Clock += 250_000;
 
-            var result = NativeRings.AddFrame(new byte[] { 0xFF, 0xD8, 1, 2 }, 640, 360);
+            var result = NativeRings.AddFrame(new byte[] { 0xFF, 0xD8, 1, 2 }, 640, 360, captured);
 
             Assert.AreEqual(BugSplatNative.Result.Ok, result);
-            Assert.AreEqual((4, 640, 360), rings.Frames[0]);
+            Assert.AreEqual((4, 640, 360, 1_700_000_000_000_000L), rings.Frames[0]);
+        }
+
+        [Test]
+        public void SessionClockUs_WhenReplayIsOff_ShouldBeZeroSoTheNativeSdkStampsTheFrameNow()
+        {
+            rings.Replay = false;
+            NativeRings.ResetForTests(rings);
+            NativeRings.Started(true, true);
+
+            Assert.AreEqual(0, NativeRings.SessionClockUs());
         }
 
         [Test]

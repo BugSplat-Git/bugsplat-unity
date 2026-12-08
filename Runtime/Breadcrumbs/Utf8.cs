@@ -87,6 +87,21 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             return TryPut((byte)'}', destination, ref position) ? position : -1;
         }
 
+        // Enough room for EncodeJson to write the whole object: a UTF-16 unit takes at most six bytes (\u001f).
+        public static int JsonMaxBytes(IReadOnlyDictionary<string, string> data)
+        {
+            var total = 2;
+            foreach (var pair in data)
+            {
+                if (pair.Key != null)
+                {
+                    total += 6 + 6 * (pair.Key.Length + (pair.Value?.Length ?? 0));
+                }
+            }
+
+            return total;
+        }
+
         private static bool TryPutPair(string key, string value, ref bool first, Span<byte> destination, ref int position)
         {
             if (key == null)

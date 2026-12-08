@@ -115,16 +115,24 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void Add_WithDataTooLargeForAnyEntry_ShouldPassAnObjectTheNativeSdkDropsAndFlags()
+        public void Add_WithDataTooLargeForAnyEntry_ShouldPassItWholeForTheNativeSdkToDropAndFlag()
+        {
+            var blob = new string('x', 2000) + "\u00e9\n";
+            BugSplatBreadcrumbs.Add("Big", "default", BugSplatBreadcrumbLevel.Info,
+                new Dictionary<string, string> { { "blob", blob } });
+
+            Assert.AreEqual("{\"blob\":\"" + new string('x', 2000) + "\u00e9\\n\"}", Single().Data);
+        }
+
+        [Test]
+        public void Add_WithDataTooLargeForAnyEntry_ShouldStillPassSmallDataAfterwards()
         {
             BugSplatBreadcrumbs.Add("Big", "default", BugSplatBreadcrumbLevel.Info,
-                new Dictionary<string, string> { { "blob", new string('x', 2000) } });
+                new Dictionary<string, string> { { "blob", new string('x', 5000) } });
+            BugSplatBreadcrumbs.Add("Small", "default", BugSplatBreadcrumbLevel.Info,
+                new Dictionary<string, string> { { "sku", "gems_100" } });
 
-            var entry = Single();
-            Assert.Greater(entry.DataBytes, NativeEntryRoom);
-            StringAssert.StartsWith("{\"\":\"", entry.Data);
-            StringAssert.EndsWith("\"}", entry.Data);
-            StringAssert.DoesNotContain("x", entry.Data);
+            Assert.AreEqual("{\"sku\":\"gems_100\"}", rings.Entries[1].Data);
         }
 
         [Test]
@@ -229,6 +237,30 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BreadcrumbStore.AddLogLine("Clip missing", LogType.Warning);
 
             Assert.AreEqual("audio", Single().Category);
+        }
+
+        [Test]
+        public void AddLogLine_WhenAFilterSetsData_ShouldPassIt()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                entry.Data = new Dictionary<string, string> { { "clip", "boss_theme" } };
+                return true;
+            };
+
+            BreadcrumbStore.AddLogLine("Clip missing", LogType.Warning);
+
+            var entry = Single();
+            Assert.True(entry.IsLogLine);
+            Assert.AreEqual("{\"clip\":\"boss_theme\"}", entry.Data);
+        }
+
+        [Test]
+        public void AddLogLine_WithoutAFilter_ShouldPassNoData()
+        {
+            BreadcrumbStore.AddLogLine("Clip missing", LogType.Warning);
+
+            Assert.AreEqual(string.Empty, Single().Data);
         }
 
         [Test]

@@ -20,7 +20,8 @@ namespace BugSplatUnity.RuntimeTests
 
         public readonly List<Entry> Entries = new List<Entry>();
         public readonly List<(uint count, uint capacity, uint interval, uint width, uint height)> Begins = new List<(uint, uint, uint, uint, uint)>();
-        public readonly List<(int length, int width, int height)> Frames = new List<(int, int, int)>();
+        public readonly List<(int length, int width, int height, long captureTimeUs)> Frames = new List<(int, int, int, long)>();
+        public long Clock = 1_700_000_000_000_000;
         public bool Breadcrumbs = true;
         public bool Replay = true;
         public Exception Throw;
@@ -41,10 +42,14 @@ namespace BugSplatUnity.RuntimeTests
             return 0;
         }
 
-        public int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message)
+        public int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message, ReadOnlySpan<byte> data)
         {
             if (Throw != null) throw Throw;
-            Entries.Add(new Entry { IsLogLine = true, Category = Text(category), Level = level, Message = Text(message), MessageBytes = Length(message) });
+            Entries.Add(new Entry
+            {
+                IsLogLine = true, Category = Text(category), Level = level, Message = Text(message), Data = Text(data),
+                MessageBytes = Length(message), DataBytes = Length(data)
+            });
             return 0;
         }
 
@@ -54,9 +59,11 @@ namespace BugSplatUnity.RuntimeTests
             return ReplayBeginResult;
         }
 
-        public int ReplayAddFrame(byte[] jpeg, int width, int height)
+        public long SessionClockUs() => Clock;
+
+        public int ReplayAddFrame(byte[] jpeg, int width, int height, long captureTimeUs)
         {
-            Frames.Add((jpeg.Length, width, height));
+            Frames.Add((jpeg.Length, width, height, captureTimeUs));
             return 0;
         }
 
