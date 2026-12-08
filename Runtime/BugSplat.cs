@@ -249,7 +249,8 @@ namespace BugSplatUnity
         /// after it is set. Set it before BugSplat initializes (from a RuntimeInitializeOnLoadMethod with
         /// AfterAssembliesLoaded, for example) when the player needs it in a particular writable location. Null,
         /// the default, means Application.persistentDataPath, or Application.temporaryCachePath when there is no
-        /// persistent data path. Nothing is written there unless a native crash reporter is on.
+        /// persistent data path; on Xbox the order is reversed. Nothing is written there unless a native crash
+        /// reporter is on.
         /// </summary>
         public static string ReplayDirectoryOverride { get; set; }
 
@@ -844,10 +845,17 @@ namespace BugSplatUnity
         private static int? NativeAttachmentLimit(BugSplatOptions options)
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            return options.UseNativeCrashReportingForWindows ? WindowsNativeAttachmentLimit : (int?)null;
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForWindows);
+#elif UNITY_GAMECORE && !UNITY_EDITOR
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForXbox);
 #else
             return null;
 #endif
+        }
+
+        internal static int? NativeAttachmentLimit(bool windowsReporterOn)
+        {
+            return windowsReporterOn ? WindowsNativeAttachmentLimit : (int?)null;
         }
 
         private static int CountOtherNativeAttachments(List<string> paths, bool capturePlayerLog)
@@ -892,6 +900,8 @@ namespace BugSplatUnity
             return null;
 #elif UNITY_STANDALONE_WIN
             return options.UseNativeCrashReportingForWindows ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_GAMECORE
+            return options.UseNativeCrashReportingForXbox ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_STANDALONE_OSX
             return options.UseNativeCrashReportingForMac ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_IOS

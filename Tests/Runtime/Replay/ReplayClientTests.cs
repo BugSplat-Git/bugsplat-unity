@@ -157,6 +157,35 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeReplaySink(sink, limit, otherAttachments));
         }
 
+        [TestCase(true, 23, true)]
+        [TestCase(true, 24, false)]
+        [TestCase(false, 40, true)]
+        public void FitNativeReplaySink_WithTheWindowsReportersLimit_ShouldKeepTheFileOnlyWhenThereIsRoom(bool reporterOn, int otherAttachments, bool kept)
+        {
+            if (!kept)
+            {
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("at most 24 attachments"));
+            }
+
+            var sink = new ReplayFileSink(Path.Combine(directory, "bugsplat-replay.bsr"));
+
+            var limit = BugSplat.NativeAttachmentLimit(reporterOn);
+
+            Assert.AreEqual(reporterOn ? 24 : (int?)null, limit);
+            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeReplaySink(sink, limit, otherAttachments));
+        }
+
+        [TestCase(null, "persistent", "temporary", false, "persistent")]
+        [TestCase(null, "persistent", "temporary", true, "temporary")]
+        [TestCase(null, "", "temporary", false, "temporary")]
+        [TestCase(null, "persistent", "", true, "persistent")]
+        [TestCase("override", "persistent", "temporary", true, "override")]
+        [TestCase("", "", "", false, null)]
+        public void FileSinkDirectory_ShouldPreferTheOverrideThenTheWritableDefault(string directoryOverride, string persistent, string temporary, bool temporaryFirst, string expected)
+        {
+            Assert.AreEqual(expected, ReplayCapture.FileSinkDirectory(directoryOverride, persistent, temporary, temporaryFirst));
+        }
+
         [Test]
         public void FitNativeReplaySink_ShouldNotCountAMemorySinkAgainstTheFileLimit()
         {
