@@ -21,7 +21,7 @@ namespace Crasher
         public event Action Closed;
 
         private GameObject popupPanel;
-        private TMP_InputField titleInput;
+        private TMP_InputField groupInput;
         private TMP_InputField descriptionInput;
         private Toggle includeLogsToggle;
         private Button cancelButton;
@@ -34,7 +34,7 @@ namespace Crasher
 
         public void Show()
         {
-            titleInput.text = "";
+            groupInput.text = "";
             descriptionInput.text = "";
             includeLogsToggle.isOn = true;
             popupPanel.SetActive(true);
@@ -60,7 +60,7 @@ namespace Crasher
             }
 
             var bugsplat = BugSplat.Instance;
-            var title = string.IsNullOrEmpty(titleInput.text) ? "User Feedback" : titleInput.text;
+            var group = string.IsNullOrEmpty(groupInput.text) ? "User Feedback" : groupInput.text;
             var description = descriptionInput.text;
 
             if (includeLogsToggle.isOn)
@@ -70,13 +70,13 @@ namespace Crasher
                 {
                     var options = new ReportPostOptions();
                     options.AdditionalAttachments.Add(new FileInfo(logPath));
-                    StartCoroutine(bugsplat.PostFeedback(title, description, options, FeedbackCallback));
+                    StartCoroutine(bugsplat.PostFeedback(group, description, options, FeedbackCallback));
                     Hide();
                     return;
                 }
             }
 
-            StartCoroutine(bugsplat.PostFeedback(title, description, callback: FeedbackCallback));
+            StartCoroutine(bugsplat.PostFeedback(group, description, callback: FeedbackCallback));
             Hide();
         }
 
@@ -141,14 +141,14 @@ namespace Crasher
             SetTopAnchored(header, cursor, 32, pad);
             cursor -= 32 + 16;
 
-            // Title label + input
-            var titleLabel = CreateTextElement("TitleLabel", box.transform, "Title", 14, FontStyles.Bold);
-            titleLabel.GetComponent<TextMeshProUGUI>().color = new Color(0.16f, 0.16f, 0.16f, 1f);
-            SetTopAnchored(titleLabel, cursor, 20, pad);
+            // Group label + input
+            var groupLabel = CreateTextElement("GroupLabel", box.transform, "Group", 14, FontStyles.Bold);
+            groupLabel.GetComponent<TextMeshProUGUI>().color = new Color(0.16f, 0.16f, 0.16f, 1f);
+            SetTopAnchored(groupLabel, cursor, 20, pad);
             cursor -= 20 + 4;
 
-            titleInput = CreateInputField("TitleInput", box.transform, "Enter a title...", 36);
-            SetTopAnchored(titleInput.gameObject, cursor, 36, pad);
+            groupInput = CreateInputField("GroupInput", box.transform, "e.g. Bug, Friction, UX (Menus)", 36);
+            SetTopAnchored(groupInput.gameObject, cursor, 36, pad);
             cursor -= 36 + 14;
 
             // Description label + input
