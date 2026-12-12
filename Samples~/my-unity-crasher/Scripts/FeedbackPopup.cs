@@ -60,7 +60,7 @@ namespace Crasher
             }
 
             var bugsplat = BugSplat.Instance;
-            var title = string.IsNullOrEmpty(titleInput.text) ? "User Feedback" : titleInput.text;
+            var group = string.IsNullOrEmpty(titleInput.text) ? "User Feedback" : titleInput.text;
             var description = descriptionInput.text;
 
             if (includeLogsToggle.isOn)
@@ -70,13 +70,13 @@ namespace Crasher
                 {
                     var options = new ReportPostOptions();
                     options.AdditionalAttachments.Add(new FileInfo(logPath));
-                    StartCoroutine(bugsplat.PostFeedback(title, description, options, FeedbackCallback));
+                    StartCoroutine(bugsplat.PostFeedback(group, description, options, FeedbackCallback));
                     Hide();
                     return;
                 }
             }
 
-            StartCoroutine(bugsplat.PostFeedback(title, description, callback: FeedbackCallback));
+            StartCoroutine(bugsplat.PostFeedback(group, description, callback: FeedbackCallback));
             Hide();
         }
 

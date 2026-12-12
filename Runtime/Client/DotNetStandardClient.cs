@@ -15,7 +15,7 @@ namespace BugSplatUnity.Runtime.Client
 
     internal interface IDotNetStandardFeedbackClient
     {
-        Task<HttpResponseMessage> PostFeedback(string title, string description, IReportPostOptions options = null);
+        Task<HttpResponseMessage> PostFeedback(string group, string description, IReportPostOptions options = null);
     }
 
     internal class DotNetStandardClient : INativeCrashReportClient, IDotNetStandardExceptionClient, IDotNetStandardFeedbackClient
@@ -82,10 +82,10 @@ namespace BugSplatUnity.Runtime.Client
             return minidumpPostOptions;
         }
 
-        public Task<HttpResponseMessage> PostFeedback(string title, string description, IReportPostOptions options = null)
+        public Task<HttpResponseMessage> PostFeedback(string group, string description, IReportPostOptions options = null)
         {
             var feedbackOptions = options != null ? CreateFeedbackPostOptions(options) : null;
-            return _bugsplat.PostFeedback(title, description, feedbackOptions);
+            return _bugsplat.PostFeedback(group, description, feedbackOptions);
         }
 
         private FeedbackPostOptions CreateFeedbackPostOptions(IReportPostOptions options)

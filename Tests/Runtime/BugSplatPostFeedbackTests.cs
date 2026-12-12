@@ -20,7 +20,7 @@ namespace BugSplatUnity.RuntimeTests
 
             HttpResponseMessage callbackResult = null;
             var completed = new Task<bool>(() => true);
-            yield return sut.PostFeedback("title", "description", callback: (r) =>
+            yield return sut.PostFeedback("Bug", "description", callback: (r) =>
             {
                 callbackResult = r;
                 completed.Start();
@@ -30,7 +30,7 @@ namespace BugSplatUnity.RuntimeTests
             Assert.IsNotNull(callbackResult);
             Assert.AreEqual(HttpStatusCode.OK, callbackResult.StatusCode);
             Assert.AreEqual(1, fakeFeedbackClient.Calls.Count);
-            Assert.AreEqual("title", fakeFeedbackClient.Calls[0].Title);
+            Assert.AreEqual("Bug", fakeFeedbackClient.Calls[0].Group);
             Assert.AreEqual("description", fakeFeedbackClient.Calls[0].Description);
         }
 
@@ -51,7 +51,7 @@ namespace BugSplatUnity.RuntimeTests
 
             HttpResponseMessage callbackResult = null;
             var completed = new Task<bool>(() => true);
-            yield return sut.PostFeedback("title", "desc", options, (r) =>
+            yield return sut.PostFeedback("Bug", "desc", options, (r) =>
             {
                 callbackResult = r;
                 completed.Start();
@@ -64,7 +64,7 @@ namespace BugSplatUnity.RuntimeTests
         }
 
         [UnityTest]
-        public IEnumerator PostFeedback_NullTitle_ShouldLogErrorAndInvokeCallbackWithNull()
+        public IEnumerator PostFeedback_NullGroup_ShouldLogErrorAndInvokeCallbackWithNull()
         {
             var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage());
             var sut = new BugSplat("database", "application", "version", false, false);
@@ -73,13 +73,13 @@ namespace BugSplatUnity.RuntimeTests
             HttpResponseMessage callbackResult = new HttpResponseMessage();
             yield return sut.PostFeedback(null, callback: (r) => callbackResult = r);
 
-            LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback title must not be null, empty, or whitespace");
+            LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback group must not be null, empty, or whitespace");
             Assert.IsNull(callbackResult);
             Assert.IsEmpty(fakeFeedbackClient.Calls);
         }
 
         [UnityTest]
-        public IEnumerator PostFeedback_EmptyTitle_ShouldLogErrorAndInvokeCallbackWithNull()
+        public IEnumerator PostFeedback_EmptyGroup_ShouldLogErrorAndInvokeCallbackWithNull()
         {
             var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage());
             var sut = new BugSplat("database", "application", "version", false, false);
@@ -88,7 +88,7 @@ namespace BugSplatUnity.RuntimeTests
             HttpResponseMessage callbackResult = new HttpResponseMessage();
             yield return sut.PostFeedback("  ", callback: (r) => callbackResult = r);
 
-            LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback title must not be null, empty, or whitespace");
+            LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback group must not be null, empty, or whitespace");
             Assert.IsNull(callbackResult);
             Assert.IsEmpty(fakeFeedbackClient.Calls);
         }
@@ -100,7 +100,7 @@ namespace BugSplatUnity.RuntimeTests
             sut.feedbackClient = null;
 
             HttpResponseMessage callbackResult = new HttpResponseMessage();
-            yield return sut.PostFeedback("title", callback: (r) => callbackResult = r);
+            yield return sut.PostFeedback("Bug", callback: (r) => callbackResult = r);
 
             LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback is not supported on this platform");
             Assert.IsNull(callbackResult);
@@ -116,7 +116,7 @@ namespace BugSplatUnity.RuntimeTests
             sut.feedbackClient = fakeFeedbackClient;
 
             HttpResponseMessage callbackResult = new HttpResponseMessage();
-            yield return sut.PostFeedback("title", callback: (r) => callbackResult = r);
+            yield return sut.PostFeedback("Bug", callback: (r) => callbackResult = r);
 
             LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("BugSplat error posting feedback:.*network failure"));
             Assert.IsNull(callbackResult);
@@ -132,7 +132,7 @@ namespace BugSplatUnity.RuntimeTests
             sut.feedbackClient = fakeFeedbackClient;
 
             HttpResponseMessage callbackResult = new HttpResponseMessage();
-            yield return sut.PostFeedback("title", callback: (r) => callbackResult = r);
+            yield return sut.PostFeedback("Bug", callback: (r) => callbackResult = r);
 
             LogAssert.Expect(UnityEngine.LogType.Error, "BugSplat error: PostFeedback task was canceled");
             Assert.IsNull(callbackResult);
