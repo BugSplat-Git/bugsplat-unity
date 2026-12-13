@@ -37,7 +37,7 @@ namespace BugSplatUnity
         /// <summary>
         /// A dictionary of key values pairs to be added every time Post is called.
         /// On platforms with native crash reporting, attributes are automatically synced to the native crash reporter,
-        /// including removals and <c>Clear</c> (see <see cref="RemoveNativeAttribute"/> for the Windows exception).
+        /// including removals and <c>Clear</c> (see <see cref="RemoveNativeAttribute"/>).
         /// Safe to use from any thread.
         /// </summary>
         public IDictionary<string, string> Attributes
@@ -937,8 +937,9 @@ namespace BugSplatUnity
         /// Removing a key from <see cref="Attributes"/> calls this for you.
         /// </summary>
         /// <remarks>
-        /// macOS, iOS and Android remove the attribute. The Windows and Xbox SDKs have no way to remove one, so
-        /// there the attribute stays on native crash reports with an empty value.
+        /// Every platform with native crash reporting removes the attribute. On Xbox this needs a
+        /// <c>BugSplat.dll</c> from bugsplat-windows 9.6.0 or newer in the BugSplat Xbox package; with an older one
+        /// the attribute stays on native crash reports with an empty value, and a warning is logged once.
         /// </remarks>
         public void RemoveNativeAttribute(string key)
         {
@@ -946,7 +947,7 @@ namespace BugSplatUnity
 #if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
             _removeNativeAttribute(key);
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
-            BugSplat_SetAttribute(key, string.Empty);
+            RemoveWindowsAttribute(key);
 #elif UNITY_ANDROID && !UNITY_EDITOR
             CallAndroid("removeAttribute", key);
 #endif
@@ -1373,6 +1374,33 @@ namespace BugSplatUnity
 
         [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
         static extern void BugSplat_SetAttribute(string key, string value);
+
+        // Exported since bugsplat-windows 9.6.0.
+        [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        static extern void BugSplat_RemoveAttribute(string key);
+
+        static bool removeAttributeExportMissing;
+
+        // Windows players always load the BugSplat.dll this package ships, which has the export. An Xbox player
+        // loads the one in the BugSplat Xbox package, which can be older: fall back to an empty value there.
+        // A race on the flag costs at most a second warning, so it isn't locked.
+        static void RemoveWindowsAttribute(string key)
+        {
+            if (!removeAttributeExportMissing)
+            {
+                try
+                {
+                    BugSplat_RemoveAttribute(key);
+                    return;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    removeAttributeExportMissing = true;
+                    Debug.LogWarning("BugSplat: this BugSplat.dll can't remove attributes (it needs bugsplat-windows 9.6.0 or newer), so removed attributes stay on native crash reports with an empty value. Update the BugSplat Xbox package.");
+                }
+            }
+            BugSplat_SetAttribute(key, string.Empty);
+        }
 
         [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
         static extern int BugSplat_AddAttachment(string path);
