@@ -21,7 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The macOS bridge, `BugSplatBridgeMac.dylib`, ships prebuilt instead of as Objective-C source, because Unity compiles source plugins into macOS players only under IL2CPP. It loads the same way under both backends. Its source and build script are in `Runtime/Plugins/macOS/Source~`, and its dSYM, in `Runtime/Plugins/macOS/Symbols~`, uploads with a macOS build's symbols when `UploadDebugSymbolsForMac` is set, so a crash inside the bridge stays symbolicated under IL2CPP too.
-- **bugsplat-windows updated to 9.5.0** (from 9.2.0), using the signed release binaries.
+- **bugsplat-windows updated to 9.8.0** (from 9.2.0), using the signed release binaries.
+  - `BugSplat_RemoveAttribute` removes an attribute from later crash and hang reports, which Unity now uses when you remove one from `Attributes` ([bugsplat-windows#269](https://github.com/BugSplat-Git/bugsplat-windows/pull/269)).
+  - The crash dialog's theme files are updated too (darker accent colours and a separate link colour); the package still shipped the 9.0.1 theme.
   - Native crash and hang dumps from Windows CoreCLR players (Unity 7.0 alpha) now carry the memory the .NET runtime needs to describe its jitted code, so BugSplat can name the C# frames in the call stack instead of showing bare addresses. With the script PDBs uploaded (see Added), those frames get file names and line numbers too. Mono and IL2CPP dumps are unchanged ([bugsplat-windows#253](https://github.com/BugSplat-Git/bugsplat-windows/pull/253)).
   - Hang reports include the files added with `AddAttachment`; they used to be left out ([bugsplat-windows#256](https://github.com/BugSplat-Git/bugsplat-windows/pull/256)).
   - Games protected by Easy Anti-Cheat can report crashes ([bugsplat-windows#265](https://github.com/BugSplat-Git/bugsplat-windows/pull/265)).
@@ -37,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Removing an attribute from `BugSplat.Instance.Attributes`, or clearing them, now removes it from native crash reports too. Before, a removed attribute stayed on every native crash report for the rest of the session. Every platform with native crash reporting drops the attribute; on Windows this uses `BugSplat_RemoveAttribute` from bugsplat-windows 9.8.0 (see Changed). On Xbox it needs a `BugSplat.dll` from bugsplat-windows 9.6.0 or newer in the BugSplat Xbox package; with an older one the attribute keeps an empty value, as before, and a warning is logged once. The new `RemoveNativeAttribute` does the same for an attribute set with `SetNativeAttribute`.
+- `BugSplat.Instance.Attributes` can be read and changed from any thread. Before, changing it on one thread while another thread changed it, or while a report was copying it, could corrupt it or make that report fail. On Android, a change made on a worker thread now attaches that thread to the JVM, so it reaches native crash reports.
 - Two different C# exceptions thrown within a few seconds of each other are now both reported. The default report rate limiter allowed one report every three seconds across all exceptions, so the second was dropped and never sent ([#170](https://github.com/BugSplat-Git/bugsplat-unity/issues/170)).
 - The default rate limiter is now thread-safe, so exceptions reported from several threads at once can no longer slip past it together, and it uses a monotonic clock, so a system clock change can no longer pause reporting.
 - Finding `LineNumberMappings.json` no longer depends on a fixed list of paths that went stale as Unity moved the file between versions. BugSplat now searches the player's IL2CPP backup folder and the platform's `Library/Bee` folders for it, and takes the newest match. This applies to Windows, macOS, Android, and iOS ([#172](https://github.com/BugSplat-Git/bugsplat-unity/issues/172)).
