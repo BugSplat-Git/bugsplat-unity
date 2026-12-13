@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using BugSplatUnity.Runtime.Util;
 using UnityEngine;
 
 namespace BugSplatUnity.Runtime.Native
@@ -141,6 +142,7 @@ namespace BugSplatUnity.Runtime.Native
 						if (!string.IsNullOrEmpty(path)) BugSplatNative.bugsplat_options_add_attachment(o, path);
 					}
 				}
+				SetRingOptions(o, settings.Breadcrumbs);
 
 				// bugsplat_init takes ownership of the options, success or not.
 				BugSplatNative.Result result;
@@ -188,6 +190,22 @@ namespace BugSplatUnity.Runtime.Native
 			return false;
 #endif
 		}
+
+#if BUGSPLAT_NATIVE_SUPPORTED
+		// Libraries built before breadcrumbs lack these two. Init must still succeed on them; the
+		// capability check after init then keeps both features off.
+		private static void SetRingOptions(IntPtr o, bool breadcrumbs)
+		{
+			try
+			{
+				BugSplatNative.bugsplat_options_set_sdk(o, SdkInfo.Name, SdkInfo.Version);
+				BugSplatNative.bugsplat_options_set_breadcrumbs(o, breadcrumbs ? 1 : 0, 0, 0);
+			}
+			catch (EntryPointNotFoundException)
+			{
+			}
+		}
+#endif
 
 #if UNITY_STANDALONE_OSX && ENABLE_MONO && !UNITY_EDITOR
 		/// <summary>

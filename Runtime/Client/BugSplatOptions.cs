@@ -82,6 +82,56 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Paths to files, relative to Application.persistentDataPath, to attach to managed reports and to native crash reports. Entries that are not relative are skipped with a warning.")]
 		public List<string> PersistentDataFileAttachmentPaths;
 
+		[Header("Replay")]
+		[Tooltip("Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. Call BugSplat.Instance.PauseReplay() while a screen shows private information. Needs native crash reporting, so not available in the editor or on WebGL; also not in batch mode or on devices without asynchronous GPU readback.")]
+		public bool CaptureReplay;
+
+		[Tooltip("Milliseconds between replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
+		public int ReplayIntervalMs = 1000;
+
+		[Tooltip("How many replay frames to keep. Defaults to 20. Between 1 and 120.")]
+		public int ReplayFrameCount = 20;
+
+		[Tooltip("Room for one replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB.")]
+		public int ReplaySlotCapacityKB = 96;
+
+		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
+		public int ReplayMaxSize = 640;
+
+		[Header("Breadcrumbs")]
+		[Tooltip("Keep the most recent breadcrumbs and Unity log warnings and errors in memory and attach them to crash, hang, error and feedback reports. On by default. Add your own with BugSplatBreadcrumbs.Add. Independent of replay. Needs native crash reporting, so off in the editor and on WebGL.")]
+		public bool CaptureBreadcrumbs = true;
+
+		[Tooltip("Add a breadcrumb when a scene is loaded or unloaded and when the active scene changes.")]
+		public bool BreadcrumbsForSceneChanges = true;
+
+		[Tooltip("Add a breadcrumb when the player gains or loses focus, is paused or resumed, and when it quits.")]
+		public bool BreadcrumbsForLifecycle = true;
+
+		[Tooltip("Add a breadcrumb when the operating system reports low memory.")]
+		public bool BreadcrumbsForLowMemory = true;
+
+		[Tooltip("Add a breadcrumb when the resolution, full screen mode or orientation changes.")]
+		public bool BreadcrumbsForScreenChanges = true;
+
+		[Tooltip("Add a breadcrumb when a frame takes longer than Slow Frame Threshold Ms, at most one every 5 seconds.")]
+		public bool BreadcrumbsForSlowFrames = true;
+
+		[Tooltip("How long a frame must take, in milliseconds, to count as slow. Defaults to 500. Minimum 50.")]
+		public int SlowFrameThresholdMs = 500;
+
+		[Tooltip("Add a breadcrumb when internet reachability changes.")]
+		public bool BreadcrumbsForReachability = true;
+
+		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it.")]
+		public bool BreadcrumbsForReports = true;
+
+		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count.")]
+		public bool CaptureLogMessages = true;
+
+		[Tooltip("The least important log messages kept. Defaults to Warning, so Debug.LogWarning, Debug.LogError, Debug.LogException and failed asserts are kept and Debug.Log is not.")]
+		public BugSplatBreadcrumbLevel MinimumLogLevel = BugSplatBreadcrumbLevel.Warning;
+
 		[Header("Native Crash Reporting")]
 		[Tooltip("Start bugsplat-native in players on Windows, macOS, Linux, Android and iOS: native crashes, hangs and captures are reported out of process, and managed exceptions post through the same SDK. Works with both Mono and IL2CPP. Has no effect in the editor or on WebGL. When off, only the .NET handler runs and reports post directly over HTTP.")]
 		public bool UseNativeCrashReporting = true;

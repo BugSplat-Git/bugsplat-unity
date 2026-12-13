@@ -129,6 +129,8 @@ Every player platform runs the same native reporter, [bugsplat-native](Documenta
 - **Native crashes** are on by default (`UseNativeCrashReporting`). An out-of-process `BugSplatMonitor` writes the dump while the player is frozen on Windows, macOS, Linux and Android; iOS uses an in-process handler. The runtime is compiled out of the editor, so play mode exercises the managed rows only.
 - **Hang detection** is opt-in through `HangDetectionTimeoutMs` (`0`, disabled, by default) and works the same way everywhere: BugSplat sends a heartbeat every frame and the SDK's watchdog reports when it stops.
 - **Offline retry**: every report is written to disk first and uploaded on a later launch if it cannot go out now.
+- **Replay** is opt-in with `CaptureReplay`: the last 20 seconds of low frame rate screenshots are kept in memory by the native crash reporter and attached to crash, hang, error and feedback reports as one `bugsplat-replay.bsr` file. It needs native crash reporting and asynchronous GPU readback, so it is off in the editor and on WebGL. See [Replay](Documentation~/usage.md#replay).
+- **Breadcrumbs** are on by default: the most recent events, your own notes from `BugSplatBreadcrumbs.Add`, and Unity log warnings and errors are kept in memory by the native crash reporter and attached to crash, hang, error and feedback reports as one `bugsplat-breadcrumbs.bsb` file. They need native crash reporting, so they are off in the editor and on WebGL. `BugSplatBreadcrumbs.BeforeAdd` can change or drop any of them before they are kept. See [Breadcrumbs](Documentation~/usage.md#breadcrumbs).
 - **User feedback** is posted with `bugsplat.PostFeedback`. WebGL has no feedback client and logs an error instead.
 - **Automatic symbol upload** runs as a post-build step and needs [symbol upload credentials](Documentation~/symbol-upload.md#symbol-upload-credentials). Windows uploads `.pdb`, `.dll`, and `.exe` files. **Copy PDB files** (Build Settings → Windows) can only be read from a Windows editor, so that is the only host where the upload is skipped when it's off; from any other host the upload runs regardless and a warning is logged, because a build made without it contains no `.pdb` files and its crash reports will not symbolicate. macOS, Linux, iOS and Android upload Breakpad `.sym` files produced from dSYMs, ELF debug files and `.so` files (`--dumpSyms`).
 
@@ -142,7 +144,7 @@ Everything above gets you reporting. These pages cover the rest.
 
 | Page | What's in it |
 | --- | --- |
-| [Usage](Documentation~/usage.md) | Adding metadata, try/catch reporting, throttling, background thread and unobserved task exceptions, support responses |
+| [Usage](Documentation~/usage.md) | Adding metadata, try/catch reporting, throttling, background thread and unobserved task exceptions, breadcrumbs, replay, support responses |
 | [Native crash reporting](Documentation~/native.md) | How bugsplat-native works in a player, the files to ship, every native option |
 | [Windows](Documentation~/windows.md) | Heap dumps, hang detection, symbols, Windows Error Reporting |
 | [macOS](Documentation~/macos.md) | Helpers in `Contents/Helpers`, signing and notarization, hang detection, dSYM upload |

@@ -58,6 +58,22 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | CaptureScreenshots | Should BugSplat a screenshot and upload it when Post is called |
 | PostExceptionsInEditor | Should BugSplat upload exceptions when in editor. Defaults to false so play mode exceptions stay out of your database |
 | PersistentDataFileAttachmentPaths |  Paths to files (relative to Application.persistentDataPath) to attach to managed reports, and to native crash reports on platforms where native crash reporting is enabled |
+| CaptureBreadcrumbs | Keep the most recent breadcrumbs and Unity log messages in memory and attach them to crash, hang, error and feedback reports. `true` by default. See [Breadcrumbs](usage.md#breadcrumbs) |
+| BreadcrumbsForSceneChanges | Add a breadcrumb when a scene is loaded or unloaded, or the active scene changes. `true` by default |
+| BreadcrumbsForLifecycle | Add a breadcrumb on focus, pause, resume and quit. `true` by default |
+| BreadcrumbsForLowMemory | Add a breadcrumb on a low memory warning. `true` by default |
+| BreadcrumbsForScreenChanges | Add a breadcrumb when the resolution, full screen mode or orientation changes. `true` by default |
+| BreadcrumbsForSlowFrames | Add a breadcrumb for a frame longer than `SlowFrameThresholdMs`, at most one every 5 seconds. `true` by default |
+| SlowFrameThresholdMs | How long a frame takes before it counts as slow. `500` by default, minimum `50` |
+| BreadcrumbsForReachability | Add a breadcrumb when network reachability changes. `true` by default |
+| BreadcrumbsForReports | Add a breadcrumb for each error report BugSplat sends. `true` by default |
+| CaptureLogMessages | Keep Unity log messages at or above `MinimumLogLevel` with the breadcrumbs. `true` by default. `BugSplatBreadcrumbs.BeforeAdd` sees them too |
+| MinimumLogLevel | The lowest level of Unity log message kept. `Warning` by default |
+| CaptureReplay | Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. `false` by default. See [Replay](usage.md#replay) |
+| ReplayIntervalMs | Milliseconds between replay frames. `1000` by default, minimum `100` |
+| ReplayFrameCount | How many replay frames to keep. `20` by default, between `1` and `120` |
+| ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, then skipped. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
+| ReplayMaxSize | Longest edge of a replay frame in pixels. `640` by default |
 | UseNativeCrashReporting | Start [bugsplat-native](native.md) in players (default). Native crashes, hangs and captures are reported and managed exceptions post through the same SDK. No effect in the editor or on WebGL |
 | UploadPolicy | `Dialog` (default): the BugSplat dialog on desktop, next-launch upload on mobile. `Quiet`: upload silently. `Manual`: leave reports for `PostPendingReportsAsync` |
 | DumpType | `Normal` (default), `Heap` (adds the managed heaps), `Full` (every readable region). Enforced against your database's size limit at upload |

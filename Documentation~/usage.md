@@ -134,6 +134,92 @@ This is on by default. Uncheck **Capture Unobserved Task Exceptions** on your `B
 
 Two things are worth knowing about the timing. The runtime raises this event only when a garbage collection notices the faulted `Task`, so reports arrive well after the failure and a `Task` that is never collected is never reported. And BugSplat deliberately does **not** call `SetObserved()` on these — marking the exception observed would suppress whatever your project does with it next, and reporting a failure must not change whether that failure happens.
 
+## Breadcrumbs
+
+Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `bugsplat-breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
+
+Breadcrumbs are on by default. Add your own from any thread, before or after BugSplat initializes:
+
+```cs
+BugSplatBreadcrumbs.Add("Opened inventory");
+BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Info,
+    new Dictionary<string, string> { { "sku", "gems_100" } });
+```
+
+Each breadcrumb has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. A breadcrumb added before BugSplat initializes is kept. When the same breadcrumb is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
+
+BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
+
+| Option | Breadcrumbs |
+| --- | --- |
+| **Breadcrumbs For Scene Changes** | Scene loaded, scene unloaded, active scene changed |
+| **Breadcrumbs For Lifecycle** | Focus gained and lost, paused and resumed, quitting |
+| **Breadcrumbs For Low Memory** | Low memory warnings |
+| **Breadcrumbs For Screen Changes** | Resolution, full screen mode and orientation changes |
+| **Breadcrumbs For Slow Frames** | A frame longer than **Slow Frame Threshold Ms** (500 by default), at most one every 5 seconds |
+| **Breadcrumbs For Reachability** | Network reachability changes |
+| **Breadcrumbs For Reports** | Each error report BugSplat sends |
+
+Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. Turn off **Capture Breadcrumbs** to stop all of it.
+
+To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread.:
+
+```cs
+BugSplatBreadcrumbs.BeforeAdd = entry =>
+{
+    if (entry.IsLogLine && entry.Message.Contains("password")) return false;
+    if (entry.Category == "store") entry.Data = null;
+    return true;
+};
+```
+
+Adding a breadcrumb or capturing a log message takes about a microsecond and allocates no memory unless `BeforeAdd` is set. The memory is about 200 KB, allocated once by the native crash reporter.
+
+### Reports
+
+Breadcrumbs are kept by the [native crash reporter](native.md), which puts them in every report it sends: native crashes, hangs and captures, C# exceptions and `PostFeedback`. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
+
+Breadcrumbs need native crash reporting, so they are off in the editor, on WebGL, and when **Use Native Crash Reporting** is off. They are also off, with one line in the log, when the native library in the player is older than breadcrumbs. `Post(FileInfo minidump)` sends no breadcrumbs.
+
+### For add-on packages
+
+The native crash reporter attaches breadcrumbs to every report itself. A package that builds its own crash reports can attach the same file:
+
+- `bugsplat.BreadcrumbsBuffer` and `bugsplat.BreadcrumbsBufferSize`: the breadcrumbs as one blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time; an entry torn by a write in progress fails its checksum and is skipped.
+- `bugsplat.GetBreadcrumbsSnapshot()`: a copy of the blob, ready to attach as `bugsplat-breadcrumbs.bsb`, or null when no breadcrumb has been added.
+
+`bugsplat.BreadcrumbsFilePath` and `BugSplat.BreadcrumbsDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
+
+## Replay
+
+Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
+
+It is off by default. Check **Capture Replay** on your `BugSplatOptions` asset to turn it on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
+
+Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
+
+```cs
+void OnEnable() => BugSplat.Instance?.PauseReplay();
+void OnDisable() => BugSplat.Instance?.ResumeReplay();
+```
+
+Frames are captured at the end of a frame, scaled on the GPU, and read back with `AsyncGPUReadback`; JPEG encoding runs on a background thread. A frame larger than its slot is encoded again at lower quality, and skipped if it still doesn't fit. Replay starts with clients created by `BugSplat.Initialize` or **Initialize Automatically**, not with a `BugSplat` constructed in code.
+
+### Reports
+
+The [native crash reporter](native.md) keeps the frames in memory and puts them in every report it sends: native crashes, hangs and captures, C# exceptions and `PostFeedback`. Nothing is written to disk until a report is.
+
+Replay turns itself off, with one line in the log, where it can't run: in the editor, on WebGL, when **Use Native Crash Reporting** is off, in batch mode, on devices without asynchronous GPU readback, and when the native library in the player is older than replay.
+
+### For add-on packages
+
+The native crash reporter attaches the frames to every report itself. A package that builds its own crash reports can attach the same file:
+
+- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped. Read both when you copy rather than keeping them: the memory stays valid, but it is no longer written once replay starts again.
+- `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
+
+`bugsplat.ReplayFilePath` and `BugSplat.ReplayDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
+
 ## Native Crashes, Hangs and Captures
 
 In a player, BugSplat captures native crashes out of process on every platform through [bugsplat-native](native.md); nothing beyond `UseNativeCrashReporting` (on by default) is needed. Hang detection is opt-in (`HangDetectionTimeoutMs`), and `bugsplat.CaptureReport()` reports the live process without crashing:
