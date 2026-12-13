@@ -21,7 +21,7 @@ namespace BugSplatUnity.Editor
 	/// </summary>
 	internal static class SymbolUploadRelease
 	{
-		internal const string Version = "v0.2.0";
+		internal const string Version = "v0.3.0";
 
 		// The Rust target triples the release names its archives after. There is no Windows arm64
 		// build; Windows on Arm runs the x64 one.
@@ -43,11 +43,11 @@ namespace BugSplatUnity.Editor
 		internal static string GetSha256(string target) =>
 			target switch
 			{
-				Windows => "REPLACE_WITH_V0.2.0_SHA256",
-				MacOS => "REPLACE_WITH_V0.2.0_SHA256",
-				MacOSIntel => "REPLACE_WITH_V0.2.0_SHA256",
-				Linux => "REPLACE_WITH_V0.2.0_SHA256",
-				LinuxArm64 => "REPLACE_WITH_V0.2.0_SHA256",
+				Windows => "a9eb9b6a973fc6eead334df000f4f9dc188869556569f6726563ab767f941e91",
+				MacOS => "eb5373851d9be69e7acf9400f9b943830c3bfb3e0c606297c7a80df23b8bc5f3",
+				MacOSIntel => "c371dbd923e71b7c5f26aaf9e86776f8f683cf3fabc3e6c8b104f90e527e4981",
+				Linux => "e6db6aec926217850242863307a958dc166710d0b66b8ad3cec45805292944fc",
+				LinuxArm64 => "8a8910a1b5c4e9cce117a1a32c5927c7b587f9908ecc792000c720db76708c7a",
 				_ => throw new ArgumentException($"BugSplat. Unknown BugSplat CLI target {target}", nameof(target))
 			};
 

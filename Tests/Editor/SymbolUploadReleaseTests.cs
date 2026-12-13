@@ -28,7 +28,7 @@ namespace BugSplatUnity.EditorTests
 				Directory.Delete(tempDir, true);
 		}
 
-		// Fails until the v0.2.0 hashes replace the placeholders, so a release can't ship without them.
+		// Fails if a pinned hash is missing or malformed, so a version bump can't ship without them.
 		[TestCaseSource(nameof(Targets))]
 		public void GetSha256_ShouldReturnALowercaseSha256ForEveryTarget(string target)
 		{
@@ -72,7 +72,7 @@ namespace BugSplatUnity.EditorTests
 		}
 
 		[TestCase(null)]
-		[TestCase("REPLACE_WITH_V0.2.0_SHA256")]
+		[TestCase("REPLACE_WITH_SHA256")]
 		[TestCase("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD")]
 		public void IsSha256_ShouldRejectAnythingButALowercaseDigest(string value)
 		{
