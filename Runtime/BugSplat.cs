@@ -39,7 +39,9 @@ namespace BugSplatUnity
 
         /// <summary>
         /// A dictionary of key values pairs to be added every time Post is called.
-        /// On platforms with native crash reporting, attributes are automatically synced to the native crash reporter.
+        /// On platforms with native crash reporting, attributes are automatically synced to the native crash reporter,
+        /// including removals and <c>Clear</c> (see <see cref="RemoveNativeAttribute"/>).
+        /// Safe to use from any thread.
         /// </summary>
         public IDictionary<string, string> Attributes
         {
@@ -758,7 +760,7 @@ namespace BugSplatUnity
 
             if (clientSettings.Attributes is NativeSyncDictionary<string, string> syncDict)
             {
-                syncDict.SetCallback((key, value) => SetNativeAttribute(key, value));
+                syncDict.SetCallback(SetNativeAttribute, RemoveNativeAttribute);
             }
         }
 
@@ -1301,6 +1303,27 @@ namespace BugSplatUnity
         }
 
         /// <summary>
+        /// Remove an attribute from the native crash reporter, so native crash reports no longer carry it.
+        /// Removing a key from <see cref="Attributes"/> calls this for you.
+        /// </summary>
+        /// <remarks>
+        /// Every platform with native crash reporting removes the attribute. On Xbox this needs a
+        /// <c>BugSplat.dll</c> from bugsplat-windows 9.6.0 or newer in the BugSplat Xbox package; with an older one
+        /// the attribute stays on native crash reports with an empty value, and a warning is logged once.
+        /// </remarks>
+        public void RemoveNativeAttribute(string key)
+        {
+            if (!nativeCrashReportingEnabled) return;
+#if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
+            _removeNativeAttribute(key);
+#elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
+            RemoveWindowsAttribute(key);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            CallAndroid("removeAttribute", key);
+#endif
+        }
+
+        /// <summary>
         /// Set the user name on the native crash reporter.
         /// </summary>
         public void SetNativeUser(string user)
@@ -1599,18 +1622,23 @@ namespace BugSplatUnity
         /// Calls a static method on com.bugsplat.android.BugSplat, logging instead of throwing when the
         /// bundled AAR lacks it. Every Android call after init goes through here so a mismatched AAR
         /// degrades to missing data on a report rather than an exception in the game.
+        /// InvokeAttached attaches the calling thread to the JVM when it isn't already (and detaches it after),
+        /// because Attributes changes can arrive on any thread.
         /// </summary>
         private static void CallAndroid(string method, params object[] args)
         {
-            try
+            AndroidJNI.InvokeAttached(() =>
             {
-                using var javaClass = new AndroidJavaClass("com.bugsplat.android.BugSplat");
-                javaClass.CallStatic(method, args);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"BugSplat warning: com.bugsplat.android.BugSplat.{method} failed: {ex.Message}. This needs bugsplat-android 1.4.0 or later.");
-            }
+                try
+                {
+                    using var javaClass = new AndroidJavaClass("com.bugsplat.android.BugSplat");
+                    javaClass.CallStatic(method, args);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: com.bugsplat.android.BugSplat.{method} failed: {ex.Message}. This needs bugsplat-android 1.4.0 or later.");
+                }
+            });
         }
 #endif
 
@@ -1652,6 +1680,9 @@ namespace BugSplatUnity
 
         [DllImport(BridgeLib)]
         static extern void _setNativeAttribute(string key, string value);
+
+        [DllImport(BridgeLib)]
+        static extern void _removeNativeAttribute(string key);
 
         [DllImport(BridgeLib)]
         static extern void _setNativeUser(string user);
@@ -1713,6 +1744,33 @@ namespace BugSplatUnity
 
         [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
         static extern void BugSplat_SetAttribute(string key, string value);
+
+        // Exported since bugsplat-windows 9.6.0.
+        [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        static extern void BugSplat_RemoveAttribute(string key);
+
+        static bool removeAttributeExportMissing;
+
+        // Windows players always load the BugSplat.dll this package ships, which has the export. An Xbox player
+        // loads the one in the BugSplat Xbox package, which can be older: fall back to an empty value there.
+        // A race on the flag costs at most a second warning, so it isn't locked.
+        static void RemoveWindowsAttribute(string key)
+        {
+            if (!removeAttributeExportMissing)
+            {
+                try
+                {
+                    BugSplat_RemoveAttribute(key);
+                    return;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    removeAttributeExportMissing = true;
+                    Debug.LogWarning("BugSplat: this BugSplat.dll can't remove attributes (it needs bugsplat-windows 9.6.0 or newer), so removed attributes stay on native crash reports with an empty value. Update the BugSplat Xbox package.");
+                }
+            }
+            BugSplat_SetAttribute(key, string.Empty);
+        }
 
         [DllImport(BugSplatDll, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
         static extern int BugSplat_AddAttachment(string path);
