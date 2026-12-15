@@ -141,7 +141,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var raw = Raw(sut);
             Assert.AreEqual(2u, BitConverter.ToUInt32(raw, Entry(0)));
             Assert.AreEqual(100u, BitConverter.ToUInt32(raw, Entry(0) + 4));
-            Assert.AreEqual(Bsr1.Crc32(jpeg, 0, jpeg.Length), BitConverter.ToUInt32(raw, Entry(0) + 8));
+            Assert.AreEqual(Bsr1.EntryCrc(raw, Entry(0), raw, 4096, 100), BitConverter.ToUInt32(raw, Entry(0) + 8));
             Assert.AreEqual(640, BitConverter.ToUInt16(raw, Entry(0) + 12));
             Assert.AreEqual(360, BitConverter.ToUInt16(raw, Entry(0) + 14));
             Assert.AreEqual(1796479381000000L, BitConverter.ToInt64(raw, Entry(0) + 16));
@@ -248,6 +248,30 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void Read_WhenACopyHoldsASlotsOldSeqNextToItsNewFrame_ShouldDropTheSlot()
+        {
+            var sut = Ring(3);
+            for (var k = 1; k <= 3; k++)
+            {
+                sut.Write(Frame(k, 100), 4, 2, At(k));
+            }
+
+            var before = Raw(sut);
+            sut.Write(Frame(4, 120), 4, 2, At(4));
+            var torn = Raw(sut);
+            Buffer.BlockCopy(before, Entry(0), torn, Entry(0), 4); // frame 4 replaced frame 1 in slot 0
+            var result = Bsr1Reader.Read(torn);
+
+            Assert.AreEqual(1, result.InvalidSlots);
+            CollectionAssert.AreEqual(new uint[] { 4, 6 }, result.Frames.Select(f => f.Seq).ToArray());
+
+            // The metadata outside the payload is covered too.
+            torn = Raw(sut);
+            torn[Entry(0) + 16] ^= 1; // capture time of frame 4
+            Assert.AreEqual(1, Bsr1Reader.Read(torn).InvalidSlots);
+        }
+
+        [Test]
         public void Read_WhenTheHeaderIsDamaged_ShouldNotBeAReplay()
         {
             var sut = Ring();
@@ -300,9 +324,9 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 {
                     foreach (var frame in Bsr1Reader.Read(Raw(sut)).Frames)
                     {
-                        // A raw copy may pair a sequence number with a later write's frame, so only the frame itself is checked.
-                        Assert.That(frame.Payload.Length, Is.InRange(1000, 3999));
-                        CollectionAssert.AreEqual(Frame(frame.Payload[2], frame.Payload.Length), frame.Payload);
+                        // The CRC covers the seq, so a frame that reads back is the one written under that seq.
+                        var k = (int)(frame.Seq / 2);
+                        CollectionAssert.AreEqual(Frame(k % 251, 1000 + k % 3000), frame.Payload);
                         frames++;
                     }
                 }

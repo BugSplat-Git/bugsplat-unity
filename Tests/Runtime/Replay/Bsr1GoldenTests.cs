@@ -63,7 +63,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
         static readonly string[] Vectors =
         {
             "empty-ring", "partial-ring", "wrapped-ring", "torn-slot", "bad-slot-crc", "bad-header-crc",
-            "truncated-mid-slot", "small-geometry-wrapped", "default-geometry-wrapped", "format-major-2"
+            "truncated-mid-slot", "small-geometry-wrapped", "default-geometry-wrapped", "format-major-2", "stale-seq"
         };
 
         static (byte[] blob, Expected expected) Load(string name)

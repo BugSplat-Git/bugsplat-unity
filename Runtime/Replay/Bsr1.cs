@@ -89,13 +89,29 @@ namespace BugSplatUnity.Runtime.Replay
 
         public static uint Crc32(byte[] data, int offset, int length)
         {
-            var crc = 0xFFFFFFFFu;
+            return Crc32Update(0, data, offset, length);
+        }
+
+        // Continues crc, a previous result (0 to start), over more bytes, as zlib's crc32 does.
+        public static uint Crc32Update(uint crc, byte[] data, int offset, int length)
+        {
+            crc ^= 0xFFFFFFFFu;
             for (var i = offset; i < offset + length; i++)
             {
                 crc = CrcTable[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
             }
 
             return crc ^ 0xFFFFFFFFu;
+        }
+
+        // A directory entry's CRC (entry bytes 8..11): entry bytes 0..7 (the committed even seq and the
+        // length), then bytes 12..31, then the payload. Covering the seq means a raw copy that pairs a
+        // slot's old seq with its new frame fails the check, so readers drop the slot.
+        public static uint EntryCrc(byte[] entry, int entryOffset, byte[] payload, int payloadOffset, int length)
+        {
+            var crc = Crc32(entry, entryOffset, 8);
+            crc = Crc32Update(crc, entry, entryOffset + 12, DirectoryEntrySize - 12);
+            return Crc32Update(crc, payload, payloadOffset, length);
         }
 
         public static void WriteUInt16(byte[] buffer, int offset, ushort value)
