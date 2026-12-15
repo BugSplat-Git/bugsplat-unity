@@ -114,21 +114,52 @@ namespace BugSplatUnity.Runtime.Replay
             return AlternateRunPath(root, "BugSplatReplay", Bsr1.FileName);
         }
 
+        // The run before this one is recorded in a marker file rather than read from file times, which a clock
+        // corrected between runs would get wrong.
         internal static string AlternateRunPath(string root, string folder, string fileName)
         {
             var first = Path.Combine(root, folder + "A", fileName);
             var second = Path.Combine(root, folder + "B", fileName);
-            if (!File.Exists(first))
+            var marker = Path.Combine(root, folder + ".last");
+
+            string previous = null;
+            try
             {
-                return first;
+                if (File.Exists(marker))
+                {
+                    previous = File.ReadAllText(marker).Trim();
+                }
+            }
+            catch (Exception)
+            {
+                // Unreadable: fall back to which files exist.
             }
 
-            if (!File.Exists(second))
+            string chosen;
+            if (previous == "A")
             {
-                return second;
+                chosen = second;
+            }
+            else if (previous == "B")
+            {
+                chosen = first;
+            }
+            else
+            {
+                chosen = File.Exists(first) && !File.Exists(second) ? second : first;
             }
 
-            return File.GetLastWriteTimeUtc(first) <= File.GetLastWriteTimeUtc(second) ? first : second;
+            try
+            {
+                Directory.CreateDirectory(root);
+                File.WriteAllText(marker, chosen == first ? "A" : "B");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not record which file this run uses in {marker}: {ex.Message}");
+            }
+
+            return chosen;
         }
 
         // Persistent storage there needs the title to configure it, while the temporary cache is always writable,
@@ -173,6 +204,14 @@ namespace BugSplatUnity.Runtime.Replay
                 PendingSink = null;
                 return false;
             }
+        }
+
+        // Waits for a frame being written to finish and stops mirroring frames to the native sink's file, so a
+        // client created after this one can reuse that file without a late frame from this ring landing in it.
+        public void DetachSink()
+        {
+            PendingSink = null;
+            Ring.SetSink(null);
         }
 
         public static bool IsSupported(out string reason)

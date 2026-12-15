@@ -789,18 +789,38 @@ namespace BugSplatUnity
             // Windows the larger replay file is the one left out if the attachment list is full.
             var breadcrumbSettings = BreadcrumbSettings.From(options);
             breadcrumbSettings.Apply();
-            var nativeBreadcrumbSink = breadcrumbSettings.Enabled
-                ? FitNativeSink(CreateNativeBreadcrumbSink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog), "breadcrumbs")
-                : null;
+            IReplaySink nativeBreadcrumbSink = null;
+            if (breadcrumbSettings.Enabled)
+            {
+                // As for replay below: a bad BreadcrumbsDirectoryOverride must not stop reporting from starting.
+                try
+                {
+                    nativeBreadcrumbSink = FitNativeSink(CreateNativeBreadcrumbSink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog), "breadcrumbs");
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
+                }
+            }
             if (nativeBreadcrumbSink?.AttachmentPath != null)
             {
                 nativeAttachments.Add(nativeBreadcrumbSink.AttachmentPath);
             }
 
             var replay = CreateReplay(options);
-            var nativeReplaySink = replay != null
-                ? FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog))
-                : null;
+            IReplaySink nativeReplaySink = null;
+            if (replay != null)
+            {
+                // A bad ReplayDirectoryOverride must not stop reporting from starting; frames stay in memory.
+                try
+                {
+                    nativeReplaySink = FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog));
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {ex.Message}");
+                }
+            }
             if (nativeReplaySink?.AttachmentPath != null)
             {
                 nativeAttachments.Add(nativeReplaySink.AttachmentPath);
@@ -1201,21 +1221,27 @@ namespace BugSplatUnity
             var breadcrumbs = feedbackBreadcrumbsSnapshot;
             var directory = breadcrumbs != null ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N")) : null;
             var postOptions = breadcrumbs != null ? options?.Copy() ?? new ReportPostOptions() : options;
-            var task = Task.Run(() =>
+            var task = Task.Run(async () =>
             {
-                if (breadcrumbs != null)
+                try
                 {
-                    DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions, new List<FileInfo>());
-                }
+                    if (breadcrumbs != null)
+                    {
+                        DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions);
+                    }
 
-                return feedbackClient.PostFeedback(title, description, postOptions);
+                    return await feedbackClient.PostFeedback(title, description, postOptions);
+                }
+                finally
+                {
+                    // In the task, so it still runs if the coroutine is stopped.
+                    DotNetStandardExceptionReporter.DeleteTempDirectory(directory);
+                }
             });
             while (!task.IsCompleted)
             {
                 yield return null;
             }
-
-            DotNetStandardExceptionReporter.DeleteTempDirectory(directory);
 
             if (task.IsFaulted)
             {

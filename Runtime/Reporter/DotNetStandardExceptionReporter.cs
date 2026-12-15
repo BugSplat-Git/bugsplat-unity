@@ -259,23 +259,33 @@ namespace BugSplatUnity.Runtime.Reporter
             var replayDirectory = snapshot != null || breadcrumbs != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
-            var blobFiles = new List<FileInfo>();
+
+            // The blobs go on a copy, so reports posted at the same time with one options instance each send their own.
+            var postOptions = replayDirectory != null ? options.Copy() : options;
             var task = Task.Run(
                 async () =>
                 {
-                    if (snapshot != null)
+                    try
                     {
-                        AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, options, blobFiles);
-                    }
+                        if (snapshot != null)
+                        {
+                            AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, postOptions);
+                        }
 
-                    if (breadcrumbs != null)
+                        if (breadcrumbs != null)
+                        {
+                            AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, postOptions);
+                        }
+
+                        var result = await exceptionClient.Post(stackTrace, postOptions);
+                        var contents = await result.Content.ReadAsStringAsync();
+                        return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
+                    }
+                    finally
                     {
-                        AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, options, blobFiles);
+                        // Here rather than after the wait below, which never resumes if the coroutine is stopped.
+                        DeleteTempDirectory(replayDirectory);
                     }
-
-                    var result = await exceptionClient.Post(stackTrace, options);
-                    var contents = await result.Content.ReadAsStringAsync();
-                    return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
                 }
             );
 
@@ -285,11 +295,6 @@ namespace BugSplatUnity.Runtime.Reporter
             }
 
             DeleteTempFiles(tempFiles);
-            DeleteTempDirectory(replayDirectory);
-            foreach (var file in blobFiles)
-            {
-                options.AdditionalAttachments.Remove(file);
-            }
 
             try
             {
@@ -321,7 +326,7 @@ namespace BugSplatUnity.Runtime.Reporter
         }
 
         // The upload client only zips files, so in-memory blobs are written out once, at send time.
-        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options, List<FileInfo> added)
+        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options)
         {
             try
             {
@@ -335,7 +340,6 @@ namespace BugSplatUnity.Runtime.Reporter
                 var file = new FileInfo(Path.Combine(directory, fileName));
                 File.WriteAllBytes(file.FullName, blob);
                 options.AdditionalAttachments.Add(file);
-                added.Add(file);
             }
             catch (Exception ex)
             {

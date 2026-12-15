@@ -349,7 +349,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(breadcrumbsFile.FullName));
             };
 
-            yield return sut.Post(new InvalidOperationException("Inventory is empty"));
+            var callerOptions = new ReportPostOptions();
+            yield return sut.Post(new InvalidOperationException("Inventory is empty"), callerOptions);
 
             CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
             var last = breadcrumbs.Breadcrumbs.Last();
@@ -359,7 +360,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual("error", last.Level);
             Assert.AreEqual("{\"message\":\"Inventory is empty\"}", last.Data);
             Assert.False(breadcrumbsFile.Directory.Exists, "the copy is deleted after the post");
-            CollectionAssert.DoesNotContain(fakeExceptionClient.Calls[0].Options.AdditionalAttachments, breadcrumbsFile, "the copy is taken off the caller's options");
+            CollectionAssert.DoesNotContain(callerOptions.AdditionalAttachments, breadcrumbsFile, "the caller's options are left alone");
         }
 
         [UnityTest]
