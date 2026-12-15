@@ -17,6 +17,14 @@ namespace BugSplatUnity.Runtime.Replay
         internal const int MinMaxSize = 64;
         internal const int MaxMaxSize = 4096;
 
+        // The macOS and iOS bridges attach the last 10 MiB of each file, so a larger replay would lose its header.
+        internal const int MaxTotalSize =
+#if UNITY_STANDALONE_OSX || UNITY_IOS
+            10 * 1024 * 1024;
+#else
+            Bsr1.MaxTotalSize;
+#endif
+
         public int IntervalMs { get; }
         public int FrameCount { get; }
         public int SlotCapacity { get; }
@@ -26,7 +34,7 @@ namespace BugSplatUnity.Runtime.Replay
         {
             IntervalMs = Math.Max(MinIntervalMs, intervalMs);
             SlotCapacity = Mathf.Clamp(slotCapacityKB, Bsr1.MinSlotCapacity / 1024, Bsr1.MaxSlotCapacity / 1024) * 1024;
-            FrameCount = Math.Min(Mathf.Clamp(frameCount, 1, Bsr1.MaxSlots), MaxFrameCountWithin(Bsr1.MaxTotalSize, SlotCapacity));
+            FrameCount = Math.Min(Mathf.Clamp(frameCount, 1, Bsr1.MaxSlots), MaxFrameCountWithin(MaxTotalSize, SlotCapacity));
             MaxSize = Mathf.Clamp(maxSize, MinMaxSize, MaxMaxSize);
         }
 
@@ -79,10 +87,7 @@ namespace BugSplatUnity.Runtime.Replay
         public ReplaySettings Settings { get; }
         public ReplayRing Ring { get; }
 
-        // Attached after PreviousRunGraceSeconds, once the native reporter has read the previous run's copy.
         public IReplaySink PendingSink { get; set; }
-
-        public float PreviousRunGraceSeconds { get; set; }
 
         public bool Paused => paused;
 
@@ -94,10 +99,35 @@ namespace BugSplatUnity.Runtime.Replay
                 settings.MaxSize, settings.MaxSize, SessionClock.StartUs, SessionClock.SessionId, SdkInfo.Name, SdkInfo.Version);
         }
 
-        public static IReplaySink CreateFileSink(string directoryOverride)
+        // alternateRuns: the native reporter reads the crashed run's file at the next launch, on its own thread and
+        // at a time it doesn't report, so each run writes the file the run before it didn't.
+        public static IReplaySink CreateFileSink(string directoryOverride, bool alternateRuns = false)
         {
             var root = FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, TemporaryCacheFirst);
-            return root == null ? null : new ReplayFileSink(Path.GetFullPath(Path.Combine(root, Bsr1.FileName)));
+            if (root == null)
+            {
+                return null;
+            }
+
+            var path = alternateRuns ? AlternateRunPath(root) : Path.Combine(root, Bsr1.FileName);
+            return new ReplayFileSink(Path.GetFullPath(path));
+        }
+
+        internal static string AlternateRunPath(string root)
+        {
+            var first = Path.Combine(root, "BugSplatReplayA", Bsr1.FileName);
+            var second = Path.Combine(root, "BugSplatReplayB", Bsr1.FileName);
+            if (!File.Exists(first))
+            {
+                return first;
+            }
+
+            if (!File.Exists(second))
+            {
+                return second;
+            }
+
+            return File.GetLastWriteTimeUtc(first) <= File.GetLastWriteTimeUtc(second) ? first : second;
         }
 
         // Persistent storage there needs the title to configure it, while the temporary cache is always writable,

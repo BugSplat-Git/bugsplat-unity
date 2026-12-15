@@ -258,17 +258,18 @@ namespace BugSplatUnity.Runtime.Reporter
             var replayDirectory = snapshot != null || breadcrumbs != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
+            var blobFiles = new List<FileInfo>();
             var task = Task.Run(
                 async () =>
                 {
                     if (snapshot != null)
                     {
-                        AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, options);
+                        AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, options, blobFiles);
                     }
 
                     if (breadcrumbs != null)
                     {
-                        AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, options);
+                        AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, options, blobFiles);
                     }
 
                     var result = await exceptionClient.Post(stackTrace, options);
@@ -284,6 +285,10 @@ namespace BugSplatUnity.Runtime.Reporter
 
             DeleteTempFiles(tempFiles);
             DeleteTempDirectory(replayDirectory);
+            foreach (var file in blobFiles)
+            {
+                options.AdditionalAttachments.Remove(file);
+            }
 
             try
             {
@@ -315,20 +320,21 @@ namespace BugSplatUnity.Runtime.Reporter
         }
 
         // The upload client only zips files, so in-memory blobs are written out once, at send time.
-        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options)
+        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options, List<FileInfo> added)
         {
             try
             {
                 var blob = snapshot();
                 if (blob == null)
                 {
-                    return;
+                    return null;
                 }
 
                 Directory.CreateDirectory(directory);
-                var path = Path.Combine(directory, fileName);
-                File.WriteAllBytes(path, blob);
-                options.AdditionalAttachments.Add(new FileInfo(path));
+                var file = new FileInfo(Path.Combine(directory, fileName));
+                File.WriteAllBytes(file.FullName, blob);
+                options.AdditionalAttachments.Add(file);
+                added.Add(file);
             }
             catch (Exception ex)
             {

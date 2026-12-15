@@ -92,7 +92,7 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("How many replay frames to keep. Defaults to 20. Between 1 and 120.")]
 		public int ReplayFrameCount = 20;
 
-		[Tooltip("Room for one replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB.")]
+		[Tooltip("Room for one replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB, or 10 MiB on macOS and iOS.")]
 		public int ReplaySlotCapacityKB = 96;
 
 		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
