@@ -320,7 +320,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             LockAll();
             try
             {
+                var previous = sink;
                 sink = null;
+
+                // Closed before the next sink opens, which may be the same file: no write from the old one can land after.
+                if (previous is BreadcrumbFileSink previousFile && !ReferenceEquals(previous, replaySink))
+                {
+                    previousFile.Close();
+                }
+
                 replaySink?.Attach(Pointer, Size);
                 sink = replaySink;
             }

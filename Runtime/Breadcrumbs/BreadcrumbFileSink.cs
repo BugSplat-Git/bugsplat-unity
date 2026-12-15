@@ -26,6 +26,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private int size;
         private int dirty;
         private Exception writeError;
+        private Thread worker;
+        private volatile bool closed;
 
         public string AttachmentPath { get; }
 
@@ -65,7 +67,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 mapped = IntPtr.Zero;
                 stream = file.CanWrite ? file : new FileStream(AttachmentPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
                 pending = new AutoResetEvent(false);
-                new Thread(WriteBehind) { IsBackground = true, Name = "BugSplat breadcrumbs" }.Start();
+                worker = new Thread(WriteBehind) { IsBackground = true, Name = "BugSplat breadcrumbs" };
+                worker.Start();
             }
         }
 
@@ -128,6 +131,37 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             }
         }
 
+        // Stops the write-behind thread, waiting for a write in progress, and releases the file. The caller has
+        // already stopped calling this sink.
+        public void Close()
+        {
+            closed = true;
+            if (worker != null)
+            {
+                pending.Set();
+                worker.Join();
+                worker = null;
+            }
+
+            lock (writeGate)
+            {
+                stream?.Dispose();
+                stream = null;
+            }
+
+            lock (gate)
+            {
+                mapped = IntPtr.Zero;
+                view?.Dispose();
+                map?.Dispose();
+                view = null;
+                map = null;
+            }
+
+            pending?.Dispose();
+            pending = null;
+        }
+
         // For tests: waits until the write-behind thread has written everything signalled so far.
         internal bool WaitForWriteBehind(int timeoutMs)
         {
@@ -177,6 +211,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             while (true)
             {
                 pending.WaitOne();
+                if (closed)
+                {
+                    return;
+                }
+
                 lock (writeGate)
                 {
                     while (Interlocked.Exchange(ref dirty, 0) != 0)
