@@ -270,8 +270,10 @@ namespace BugSplatUnity
         /// <summary>
         /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
         /// in native memory that never moves and is never freed while the process runs. A crash handler can copy
-        /// ReplayBufferSize bytes from here raw at any time; the format rejects a frame torn by a write in
-        /// progress. IntPtr.Zero when replay is off.
+        /// ReplayBufferSize bytes from here raw at any time. A frame whose image is torn by a write in progress
+        /// fails its checksum; a copy that races a write can still pair the frame being written with the previous
+        /// frame's sequence number and capture time, so that one frame may play out of place. Copy while
+        /// no frame is being written (GetReplaySnapshot does) for an exact copy. IntPtr.Zero when replay is off.
         /// </summary>
         public IntPtr ReplayBuffer => replay?.Ring.Pointer ?? IntPtr.Zero;
 
