@@ -282,27 +282,36 @@ namespace BugSplatUnity.RuntimeTests.Replay
         {
             var sut = Ring(4);
             var stop = 0;
+            using var firstWrite = new ManualResetEventSlim();
             var writer = Task.Run(() =>
             {
                 for (var k = 1; Volatile.Read(ref stop) == 0; k++)
                 {
                     sut.Write(Frame(k % 251, 1000 + k % 3000), 4, 2, At(k % 60));
+                    firstWrite.Set();
                 }
             });
 
             var frames = 0;
-            for (var i = 0; i < 300; i++)
+            try
             {
-                foreach (var frame in Bsr1Reader.Read(Raw(sut)).Frames)
+                Assert.True(firstWrite.Wait(TimeSpan.FromSeconds(10)), "the writer committed a frame");
+                for (var i = 0; i < 300; i++)
                 {
-                    var k = (int)(frame.Seq / 2);
-                    CollectionAssert.AreEqual(Frame(k % 251, 1000 + k % 3000), frame.Payload);
-                    frames++;
+                    foreach (var frame in Bsr1Reader.Read(Raw(sut)).Frames)
+                    {
+                        var k = (int)(frame.Seq / 2);
+                        CollectionAssert.AreEqual(Frame(k % 251, 1000 + k % 3000), frame.Payload);
+                        frames++;
+                    }
                 }
             }
+            finally
+            {
+                Volatile.Write(ref stop, 1);
+                writer.Wait();
+            }
 
-            Volatile.Write(ref stop, 1);
-            writer.Wait();
             Assert.Greater(frames, 0);
         }
 
@@ -374,12 +383,21 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Assert.AreEqual(4096, tiny.SlotCapacity);
             Assert.AreEqual(ReplaySettings.MinMaxSize, tiny.MaxSize);
             Assert.AreEqual(1024 * 1024, huge.SlotCapacity);
-            Assert.AreEqual(15, huge.FrameCount);
-            Assert.LessOrEqual(Bsr1.TotalSize(huge.FrameCount, huge.SlotCapacity), 16 * 1024 * 1024);
+            Assert.AreEqual(ReplaySettings.MaxFrameCountWithin(ReplaySettings.MaxTotalSize, 1024 * 1024), huge.FrameCount);
+            Assert.LessOrEqual(Bsr1.TotalSize(huge.FrameCount, huge.SlotCapacity), ReplaySettings.MaxTotalSize);
             Assert.AreEqual(ReplaySettings.MaxMaxSize, huge.MaxSize);
             Assert.AreEqual(20, defaults.FrameCount);
             Assert.AreEqual(96 * 1024, defaults.SlotCapacity);
-            Assert.AreEqual(120, new ReplaySettings(1000, 500, 96, 640).FrameCount);
+            Assert.AreEqual(ReplaySettings.MaxFrameCountWithin(ReplaySettings.MaxTotalSize, 96 * 1024), new ReplaySettings(1000, 500, 96, 640).FrameCount);
+        }
+
+        [TestCase(16 * 1024 * 1024, 1024 * 1024, 15)]
+        [TestCase(10 * 1024 * 1024, 1024 * 1024, 9)]
+        [TestCase(16 * 1024 * 1024, 96 * 1024, 120)]
+        [TestCase(10 * 1024 * 1024, 96 * 1024, 106)]
+        public void MaxFrameCountWithin_ShouldKeepTheBlobWithinTheLimit(int totalSize, int slotCapacity, int expected)
+        {
+            Assert.AreEqual(expected, ReplaySettings.MaxFrameCountWithin(totalSize, slotCapacity));
         }
 
         [TestCase(1920, 1080, 640, 640, 360)]

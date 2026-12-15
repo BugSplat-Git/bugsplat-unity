@@ -187,6 +187,27 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void AlternateRunPath_ShouldLeaveTheLastRunsFileAlone()
+        {
+            var first = Path.Combine(directory, "BugSplatReplayA", "bugsplat-replay.bsr");
+            var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
+
+            Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
+
+            Directory.CreateDirectory(Path.GetDirectoryName(first));
+            File.WriteAllBytes(first, new byte[] { 1 });
+            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+
+            Directory.CreateDirectory(Path.GetDirectoryName(second));
+            File.WriteAllBytes(second, new byte[] { 2 });
+            File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddMinutes(-1));
+            Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
+
+            File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddMinutes(-2));
+            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+        }
+
+        [Test]
         public void FitNativeReplaySink_ShouldNotCountAMemorySinkAgainstTheFileLimit()
         {
             var sink = new ReplayMemorySink((name, data, size) => true);
@@ -225,11 +246,13 @@ namespace BugSplatUnity.RuntimeTests.Replay
             };
 
             string[] attached = null;
+            FileInfo replayFile = null;
             Bsr1ReadResult replay = null;
             fakeExceptionClient.OnPost = options =>
             {
                 var files = options.AdditionalAttachments.Where(f => f.Name.StartsWith("bugsplat-replay")).ToArray();
                 attached = files.Select(f => f.Name).ToArray();
+                replayFile = files[0];
                 replay = Bsr1Reader.Read(File.ReadAllBytes(files[0].FullName));
             };
 
@@ -238,7 +261,9 @@ namespace BugSplatUnity.RuntimeTests.Replay
             CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, attached);
             CollectionAssert.AreEqual(new[] { 1, 2 }, replay.Frames.Select(f => (int)f.Payload[2]).ToArray());
             Assert.AreEqual(1u, replay.Flags);
-            Assert.False(fakeExceptionClient.Calls[0].Options.AdditionalAttachments[0].Directory.Exists, "the copy is deleted after the post");
+            replayFile.Refresh();
+            Assert.False(replayFile.Directory.Exists, "the copy is deleted after the post");
+            CollectionAssert.DoesNotContain(fakeExceptionClient.Calls[0].Options.AdditionalAttachments, replayFile, "the copy is taken off the caller's options");
         }
     }
 }

@@ -909,7 +909,7 @@ namespace BugSplatUnity
 #elif UNITY_IOS
             return options.UseNativeCrashReportingForIos ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
 #elif UNITY_ANDROID
-            return options.UseNativeCrashReportingForAndroid ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+            return options.UseNativeCrashReportingForAndroid ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride, alternateRuns: true) : null;
 #else
             return null;
 #endif
@@ -943,37 +943,13 @@ namespace BugSplatUnity
 
             replay.PendingSink = nativeSink;
 
-#if UNITY_ANDROID && !UNITY_EDITOR
-            // From Android 12 a native crash uploads at the next launch, on a background thread that
-            // reads the crashed run's file some time after init returns.
-            if (nativeCrashReportingEnabled && AndroidSdkVersion() >= 31 && nativeSink.AttachmentPath != null)
-            {
-                replay.PreviousRunGraceSeconds = 5f;
-            }
-#endif
-
             // Straight after native start, so a crash before the recorder's first frame can't carry the last run's frames.
-            if (replay.PreviousRunGraceSeconds <= 0 && !replay.TryAttachPendingSink(out var error))
+            if (!replay.TryAttachPendingSink(out var error))
             {
                 nativeReplaySinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
             }
         }
-
-#if UNITY_ANDROID && !UNITY_EDITOR
-        private static int AndroidSdkVersion()
-        {
-            try
-            {
-                using var version = new AndroidJavaClass("android.os.Build$VERSION");
-                return version.GetStatic<int>("SDK_INT");
-            }
-            catch (Exception)
-            {
-                return 0;
-            }
-        }
-#endif
 
         /// <summary>
         /// Resolves PersistentDataFileAttachmentPaths against persistentDataPath, dropping entries that are

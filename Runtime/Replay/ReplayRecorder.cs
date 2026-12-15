@@ -29,11 +29,6 @@ namespace BugSplatUnity.Runtime.Replay
 
         private IEnumerator Run()
         {
-            if (replay.PendingSink != null)
-            {
-                StartCoroutine(AttachPendingSink());
-            }
-
             var endOfFrame = new WaitForEndOfFrame();
             var interval = replay.Settings.IntervalMs / 1000f;
             var nextCapture = Time.realtimeSinceStartup;
@@ -55,26 +50,6 @@ namespace BugSplatUnity.Runtime.Replay
                 }
 
                 Capture();
-            }
-        }
-
-        private IEnumerator AttachPendingSink()
-        {
-            if (replay.PreviousRunGraceSeconds > 0)
-            {
-                yield return new WaitForSecondsRealtime(replay.PreviousRunGraceSeconds);
-            }
-
-            Exception error = null;
-            var attach = Task.Run(() => replay.TryAttachPendingSink(out error));
-            while (!attach.IsCompleted)
-            {
-                yield return null;
-            }
-
-            if (error != null)
-            {
-                Debug.LogWarning($"BugSplat warning: native crash reports will not include replay frames: {error.Message}");
             }
         }
 

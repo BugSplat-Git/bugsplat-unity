@@ -250,12 +250,13 @@ namespace BugSplatUnity.Runtime.Reporter
             var replayDirectory = snapshot != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
+            FileInfo replayFile = null;
             var task = Task.Run(
                 async () =>
                 {
                     if (snapshot != null)
                     {
-                        AddReplayAttachment(snapshot, replayDirectory, options);
+                        replayFile = AddReplayAttachment(snapshot, replayDirectory, options);
                     }
 
                     var result = await exceptionClient.Post(stackTrace, options);
@@ -271,6 +272,10 @@ namespace BugSplatUnity.Runtime.Reporter
 
             DeleteTempFiles(tempFiles);
             DeleteTempDirectory(replayDirectory);
+            if (replayFile != null)
+            {
+                options.AdditionalAttachments.Remove(replayFile);
+            }
 
             try
             {
@@ -302,24 +307,26 @@ namespace BugSplatUnity.Runtime.Reporter
         }
 
         // The upload client only zips files, so the in-memory ring is written out once, at send time.
-        internal static void AddReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
+        internal static FileInfo AddReplayAttachment(Func<byte[]> snapshot, string directory, IReportPostOptions options)
         {
             try
             {
                 var blob = snapshot();
                 if (blob == null)
                 {
-                    return;
+                    return null;
                 }
 
                 Directory.CreateDirectory(directory);
-                var path = Path.Combine(directory, Bsr1.FileName);
-                File.WriteAllBytes(path, blob);
-                options.AdditionalAttachments.Add(new FileInfo(path));
+                var file = new FileInfo(Path.Combine(directory, Bsr1.FileName));
+                File.WriteAllBytes(file.FullName, blob);
+                options.AdditionalAttachments.Add(file);
+                return file;
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"BugSplat warning: could not attach replay frames: {ex.Message}");
+                return null;
             }
         }
 
