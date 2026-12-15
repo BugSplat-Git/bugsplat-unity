@@ -173,6 +173,20 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_ShouldNotFoldEntriesThatWereCut()
+        {
+            var sut = Buffer(size: 128);
+            var prefix = new string('x', 200);
+
+            sut.Add(1, Warning, "unity", prefix + " first", null, true);
+            sut.Add(1, Warning, "unity", prefix + " second", null, true);
+
+            var entries = Bsb1Reader.Read(Raw(sut)).Entries;
+            Assert.AreEqual(2, entries.Count);
+            Assert.True(entries.All(e => e.Truncated && e.Repeat == 1));
+        }
+
+        [Test]
         public void Add_ShouldKeepTheLatestEntriesWhenALaneWraps()
         {
             var sut = Buffer(breadcrumbs: 4);
@@ -268,6 +282,11 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             CollectionAssert.AreEqual(new[] { "Before the file", "After the file", "Repeated" }, result.Entries.Select(e => e.Message).ToArray());
             Assert.AreEqual(2u, result.Logs.Single().Repeat);
             Assert.AreEqual(0, result.InvalidSlots);
+            for (var lane = 0; lane < 2; lane++)
+            {
+                var offset = Bsb1.HeaderSize + lane * Bsb1.LaneEntrySize + Bsb1.LaneWrittenOffset;
+                Assert.AreEqual((int)sut.Written(lane), BitConverter.ToInt32(onDisk, offset), $"lane {lane}'s written count");
+            }
         }
 
         [Test]

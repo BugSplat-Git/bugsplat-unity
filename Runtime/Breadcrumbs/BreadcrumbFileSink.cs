@@ -100,8 +100,29 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             lock (gate)
             {
+                // Mark the slot in progress first: its checksum covers the body but not the seq, so a crash after
+                // the body but before the seq would otherwise leave the new entry under the old seq.
+                var seq = Marshal.ReadInt32(source, entryOffset);
+                Marshal.WriteInt32(mapped, entryOffset, unchecked(seq - 1));
+                Thread.MemoryBarrier();
                 Copy(source, slotOffset, slotBytes);
-                Copy(source, entryOffset, 32);
+                Thread.MemoryBarrier();
+                Marshal.WriteInt32(mapped, entryOffset, seq);
+            }
+        }
+
+        // Copies a range outside the slots, such as a lane's written count.
+        public void Mirror(IntPtr source, int offset, int count)
+        {
+            if (!Mapped)
+            {
+                Signal();
+                return;
+            }
+
+            lock (gate)
+            {
+                Copy(source, offset, count);
             }
         }
 

@@ -401,11 +401,14 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BugSplatBreadcrumbs.Add("Opened settings", "ui");
             var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage(HttpStatusCode.OK));
             var sut = new BugSplat("database", "application", "version", false, false) { feedbackClient = fakeFeedbackClient };
-            var postOptions = new ReportPostOptions();
+            var postOptions = new ReportPostOptions { User = "fred" };
+            postOptions.AdditionalAttributes["level"] = "3";
             string[] attached = null;
             Bsb1ReadResult breadcrumbs = null;
+            IReportPostOptions posted = null;
             fakeFeedbackClient.OnPost = o =>
             {
+                posted = o;
                 attached = o.AdditionalAttachments.Select(f => f.Name).ToArray();
                 breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(o.AdditionalAttachments[0].FullName));
             };
@@ -420,6 +423,9 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
             Assert.AreEqual("Opened settings", breadcrumbs.Breadcrumbs.Single().Message);
             Assert.IsEmpty(postOptions.AdditionalAttachments);
+            Assert.AreNotSame(postOptions, posted);
+            Assert.AreEqual("fred", posted.User);
+            Assert.AreEqual("3", posted.AdditionalAttributes["level"]);
         }
 
         [UnityTest]

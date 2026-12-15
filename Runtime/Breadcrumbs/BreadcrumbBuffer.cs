@@ -159,7 +159,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 Bsr1.WriteUInt16(slot, 34, (ushort)dataLength);
                 Bsr1.WriteUInt32(slot, 36, 0);
 
-                result = collapse && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
+                // A cut message or dropped data can hide a difference, so only whole entries are counted as repeats.
+                var whole = (flags & (Bsb1.FlagMessageTruncated | Bsb1.FlagDataDropped)) == 0;
+                result = collapse && whole && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
                     ? Fold(lane, timeUs, used)
                     : Commit(lane, timeUs, used);
 
@@ -238,6 +240,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             lane.LastUsed = used;
 
             Mirror(slotOffset, copied - 4);
+            MirrorLaneWritten(lane);
             return BreadcrumbWrite.Added;
         }
 
@@ -254,6 +257,24 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             try
             {
                 target.FrameWritten(Pointer, slotOffset + 4, bodyBytes, slotOffset);
+            }
+            catch (Exception ex)
+            {
+                sink = null;
+                sinkError = ex;
+            }
+        }
+
+        private void MirrorLaneWritten(Lane lane)
+        {
+            if (!(sink is BreadcrumbFileSink target))
+            {
+                return;
+            }
+
+            try
+            {
+                target.Mirror(Pointer, lane.EntryOffset + Bsb1.LaneWrittenOffset, 4);
             }
             catch (Exception ex)
             {

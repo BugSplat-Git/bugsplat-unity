@@ -1185,13 +1185,12 @@ namespace BugSplatUnity
 
             var breadcrumbs = feedbackBreadcrumbsSnapshot;
             var directory = breadcrumbs != null ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N")) : null;
-            var postOptions = breadcrumbs != null ? options ?? new ReportPostOptions() : options;
-            var attachmentCount = postOptions?.AdditionalAttachments.Count ?? 0;
+            var postOptions = breadcrumbs != null ? options?.Copy() ?? new ReportPostOptions() : options;
             var task = Task.Run(() =>
             {
                 if (breadcrumbs != null)
                 {
-                    DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions);
+                    DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions, new List<FileInfo>());
                 }
 
                 return feedbackClient.PostFeedback(title, description, postOptions);
@@ -1199,11 +1198,6 @@ namespace BugSplatUnity
             while (!task.IsCompleted)
             {
                 yield return null;
-            }
-
-            if (postOptions != null && postOptions.AdditionalAttachments.Count > attachmentCount)
-            {
-                postOptions.AdditionalAttachments.RemoveRange(attachmentCount, postOptions.AdditionalAttachments.Count - attachmentCount);
             }
 
             DotNetStandardExceptionReporter.DeleteTempDirectory(directory);
