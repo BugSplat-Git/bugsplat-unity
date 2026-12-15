@@ -93,7 +93,9 @@ namespace BugSplatUnity.Runtime.Replay
         }
 
         // alternateRuns: the native reporter reads the crashed run's file at the next launch, on its own thread and
-        // at a time it doesn't report, so each run writes the file the run before it didn't.
+        // at a time it doesn't report, so each run writes the file the run before it didn't. Moving the previous
+        // file aside instead (as bugsplat-electron does) would lose it: bugsplat-android saves each run's attachment
+        // paths and reads the crashed run's files from exactly those paths.
         public static IReplaySink CreateFileSink(string directoryOverride, bool alternateRuns = false)
         {
             var root = FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, TemporaryCacheFirst);
