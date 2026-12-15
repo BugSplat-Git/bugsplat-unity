@@ -144,11 +144,11 @@ namespace BugSplatUnity.RuntimeTests.Replay
             BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
             options.CaptureReplay = true;
             var sut = BugSplat.CreateFromOptions(options);
-            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
             var before = File.ReadAllBytes(sut.ReplayFilePath);
 
             sut.replay.DetachSink();
-            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, DateTime.UtcNow);
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, SessionClock.NowUs());
 
             CollectionAssert.AreEqual(before, File.ReadAllBytes(sut.ReplayFilePath));
             Assert.AreEqual(2, Bsr1Reader.Read(sut.GetReplaySnapshot()).Frames.Count);

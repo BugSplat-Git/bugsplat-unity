@@ -65,6 +65,10 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal void Detach()
         {
+            // Update and the focus and pause callbacks stop now too, not when Destroy runs at the end of the frame.
+            settings = null;
+            enabled = false;
+
             if (!subscribed)
             {
                 return;

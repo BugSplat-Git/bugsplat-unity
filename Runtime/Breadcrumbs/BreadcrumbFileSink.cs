@@ -25,6 +25,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private IntPtr blob;
         private int size;
         private int dirty;
+        private Exception writeError;
 
         public string AttachmentPath { get; }
 
@@ -160,6 +161,13 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private void Signal()
         {
+            // Thrown to the buffer, which then drops this sink and warns, rather than signalling a stopped thread.
+            var error = Volatile.Read(ref writeError);
+            if (error != null)
+            {
+                throw new IOException($"could not write {AttachmentPath}: {error.Message}", error);
+            }
+
             Volatile.Write(ref dirty, 1);
             pending.Set();
         }
@@ -193,8 +201,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                             stream.Write(fileBuffer, 0, size);
                             stream.Flush();
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
+                            Volatile.Write(ref writeError, ex);
                             return;
                         }
                     }
