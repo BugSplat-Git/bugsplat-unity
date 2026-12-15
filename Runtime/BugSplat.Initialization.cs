@@ -104,7 +104,7 @@ namespace BugSplatUnity
                 // Synchronously, so the next Initialize never overlaps a host whose Destroy is still
                 // pending at end of frame.
                 runtime.Detach();
-                runtime.BugSplat?.replay?.DetachSink();
+                runtime.BugSplat?.StopNativeReplay();
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }
 

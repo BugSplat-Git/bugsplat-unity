@@ -221,8 +221,8 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var first = Path.Combine(directory, "BugSplatReplayA", "bugsplat-replay.bsr");
             var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
 
-            Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
-            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+            Assert.AreEqual(first, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
+            Assert.AreEqual(second, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
 
             // File times are not consulted: a clock set back between runs must not pick the last run's file.
             Directory.CreateDirectory(Path.GetDirectoryName(first));
@@ -231,8 +231,8 @@ namespace BugSplatUnity.RuntimeTests.Replay
             File.WriteAllBytes(second, new byte[] { 2 });
             File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddMinutes(1));
             File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddMinutes(-1));
-            Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
-            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+            Assert.AreEqual(first, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
+            Assert.AreEqual(second, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
         }
 
         [Test]
@@ -243,7 +243,15 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Directory.CreateDirectory(Path.GetDirectoryName(first));
             File.WriteAllBytes(first, new byte[] { 1 });
 
-            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+            Assert.AreEqual(second, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
+        }
+
+        [Test]
+        public void AlternateRunPath_ShouldKeepOneFileForTheWholeProcess()
+        {
+            var path = ReplayCapture.AlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName);
+
+            Assert.AreEqual(path, ReplayCapture.AlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
         }
 
         [Test]

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -113,9 +114,28 @@ namespace BugSplatUnity.Runtime.Replay
             return AlternateRunPath(root, "BugSplatReplay", Bsr1.FileName);
         }
 
+        private static readonly Dictionary<string, string> alternateRunPaths = new Dictionary<string, string>();
+
+        // Chosen once per process, so a client created after Shutdown keeps this run's file instead of truncating
+        // the last run's, which the native reporter may still be reading.
+        internal static string AlternateRunPath(string root, string folder, string fileName)
+        {
+            var key = Path.Combine(root, folder);
+            lock (alternateRunPaths)
+            {
+                if (!alternateRunPaths.TryGetValue(key, out var chosen))
+                {
+                    chosen = ChooseAlternateRunPath(root, folder, fileName);
+                    alternateRunPaths[key] = chosen;
+                }
+
+                return chosen;
+            }
+        }
+
         // The run before this one is recorded in a marker file rather than read from file times, which a clock
         // corrected between runs would get wrong.
-        internal static string AlternateRunPath(string root, string folder, string fileName)
+        internal static string ChooseAlternateRunPath(string root, string folder, string fileName)
         {
             var first = Path.Combine(root, folder + "A", fileName);
             var second = Path.Combine(root, folder + "B", fileName);
