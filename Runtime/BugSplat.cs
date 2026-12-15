@@ -1534,7 +1534,7 @@ namespace BugSplatUnity
                 if (IndexOfNativeAttachment(fullPath) >= 0) return;
 
                 nativeAttachmentPaths.Add(fullPath);
-                AddNativeAttachment(fullPath);
+                AddNativeAttachment(fullPath, isLog: true);
             }
         }
 
@@ -1627,10 +1627,19 @@ namespace BugSplatUnity
         }
 #endif
 
-        private void AddNativeAttachment(string path)
+        // isLog: on macOS and iOS a log file is attached as its last 10 MiB of text; any other file
+        // (the replay, persistent-data files) is attached whole. Other platforms attach every file whole.
+        private void AddNativeAttachment(string path, bool isLog = false)
         {
 #if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
-            _attachNativeLogFile(path);
+            if (isLog)
+            {
+                _attachNativeLogFile(path);
+            }
+            else
+            {
+                _attachNativeFile(path);
+            }
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
             BugSplat_AddAttachment(path);
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -1644,6 +1653,7 @@ namespace BugSplatUnity
         {
 #if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
             _detachNativeLogFile(path);
+            _detachNativeFile(path);
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
             BugSplat_RemoveAttachment(path);
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -1705,6 +1715,12 @@ namespace BugSplatUnity
 
         [DllImport(BridgeLib)]
         static extern void _detachNativeLogFile(string path);
+
+        [DllImport(BridgeLib)]
+        static extern void _attachNativeFile(string path);
+
+        [DllImport(BridgeLib)]
+        static extern void _detachNativeFile(string path);
 
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
         const string BugSplatDll = "BugSplat";
