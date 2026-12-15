@@ -165,9 +165,8 @@ namespace BugSplatUnity.Editor
 					}
 				}
 
-				// A folder without the executable is what's left of something else; replace it.
-				if (Directory.Exists(installDir))
-					Directory.Delete(installDir, true);
+				// Never delete an existing install: another upload may be running it. If one appeared
+				// since the check above, the move fails and the catch below uses it instead.
 				Directory.Move(stagingDir, installDir);
 
 				log($"BugSplat. BugSplat CLI {Version} downloaded and verified at {executable}");
@@ -184,7 +183,8 @@ namespace BugSplatUnity.Editor
 				if (File.Exists(executable))
 					return executable;
 
-				logError($"BugSplat. Could not install the BugSplat CLI from {url}. Error: {ex}");
+				var leftover = Directory.Exists(installDir) ? $" If {installDir} is left from an interrupted install, delete it and build again." : string.Empty;
+				logError($"BugSplat. Could not install the BugSplat CLI from {url}.{leftover} Error: {ex}");
 				return null;
 			}
 			finally

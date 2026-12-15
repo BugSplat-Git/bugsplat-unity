@@ -760,11 +760,17 @@ namespace BugSplatUnity.Editor
 				$"    fi\n" +
 				$"    if ! tar -xzf \"$WORK/{archive}\" -C \"$WORK\" \"bugsplat-cli-$TARGET/bugsplat\" \\\n" +
 				$"        || ! chmod +x \"$WORK/bugsplat-cli-$TARGET/bugsplat\" \\\n" +
-				$"        || ! rm -f \"$WORK/{archive}\" \\\n" +
-				// A parallel build may have installed it meanwhile and be using it: keep that one.
-				$"        || ! {{ [ -x \"$BUGSPLAT_CLI\" ] && rm -rf \"$WORK\" || {{ rm -rf \"$BUGSPLAT_CLI_DIR\" && mv \"$WORK\" \"$BUGSPLAT_CLI_DIR\"; }}; }}; then\n" +
+				$"        || ! rm -f \"$WORK/{archive}\"; then\n" +
 				$"        rm -rf \"$WORK\"\n" +
 				$"        echo \"warning: Could not install the BugSplat CLI at $BUGSPLAT_CLI_DIR. Skipping dSYM upload.\"\n" +
+				$"        exit 0\n" +
+				$"    fi\n" +
+				// Publish by rename and never delete an install: a parallel build may be running it. If one
+				// appeared meanwhile, mv puts WORK inside it instead; remove that copy and use the install.
+				$"    [ -x \"$BUGSPLAT_CLI\" ] || mv \"$WORK\" \"$BUGSPLAT_CLI_DIR\"\n" +
+				$"    rm -rf \"$WORK\" \"$BUGSPLAT_CLI_DIR/$(basename \"$WORK\")\"\n" +
+				$"    if [ ! -x \"$BUGSPLAT_CLI\" ]; then\n" +
+				$"        echo \"warning: Could not install the BugSplat CLI at $BUGSPLAT_CLI_DIR. If it is left from an interrupted install, delete it and build again. Skipping dSYM upload.\"\n" +
 				$"        exit 0\n" +
 				$"    fi\n" +
 				$"fi\n\n" +
