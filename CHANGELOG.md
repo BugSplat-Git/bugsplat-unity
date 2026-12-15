@@ -5,6 +5,12 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **macOS and iOS native crash reports attach binary files whole.** Every native attachment used to be read as a log, keeping only its last 10 MB as text, so a larger file from `PersistentDataFileAttachmentPaths` lost its beginning. Only files attached with `AttachNativeLogFile`, including `Player.log`, are still cut to their last 10 MB.
+
 ## [5.2.0] - 2026-12-12
 
 ### Added

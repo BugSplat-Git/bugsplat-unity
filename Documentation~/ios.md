@@ -14,7 +14,7 @@ Unity does not write a `Player.log` on iOS — log output goes to the device con
 
 A native crash report is uploaded at the **next launch**, not at crash time, and BugSplat asks for its attachments then — in a fresh process that did not experience the crash. A file registered with `AttachNativeLogFile` part-way through a session is therefore not remembered across the crash and never reaches the report.
 
-Register native attachments during initialization instead. `BugSplatOptions.PersistentDataFileAttachmentPaths` is applied on every launch and is unaffected by this. Each attachment is truncated to its last 10 MB. See [Attaching Files to Native Crash Reports](api.md#attaching-files-to-native-crash-reports).
+Register native attachments during initialization instead. `BugSplatOptions.PersistentDataFileAttachmentPaths` is applied on every launch and is unaffected by this. Log files attached with `AttachNativeLogFile`, including `Player.log`, are truncated to their last 10 MB; other files are attached whole. See [Attaching Files to Native Crash Reports](api.md#attaching-files-to-native-crash-reports).
 
 ## Testing on Device
 

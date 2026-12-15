@@ -16,13 +16,7 @@ namespace BugSplatUnity.Runtime.Replay
         internal const int MinMaxSize = 64;
         internal const int MaxMaxSize = 4096;
 
-        // The macOS and iOS bridges attach the last 10 MiB of each file, so a larger replay would lose its header.
-        internal const int MaxTotalSize =
-#if UNITY_STANDALONE_OSX || UNITY_IOS
-            10 * 1024 * 1024;
-#else
-            Bsr1.MaxTotalSize;
-#endif
+        internal const int MaxTotalSize = Bsr1.MaxTotalSize;
 
         public int IntervalMs { get; }
         public int FrameCount { get; }
