@@ -282,6 +282,23 @@ namespace BugSplatUnity.RuntimeTests.Reporter
         }
 
         [UnityTest]
+        public IEnumerator Post_ShouldPostACopyOfTheCallersOptions()
+        {
+            var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
+            var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+            };
+            var options = new ReportPostOptions { User = "fred" };
+
+            yield return sut.Post(new Exception("BugSplat rocks!"), options);
+
+            Assert.AreNotSame(options, fakeExceptionClient.Calls[0].Options);
+            Assert.AreEqual("fred", fakeExceptionClient.Calls[0].Options.User);
+            Assert.IsEmpty(options.AdditionalAttachments);
+        }
+
+        [UnityTest]
         public IEnumerator Post_WhenNothingWasSuppressed_ShouldNotAttachASuppressedCount()
         {
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });

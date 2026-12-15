@@ -199,6 +199,18 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_ShouldNotFoldAWholeEntryIntoACutOne()
+        {
+            var sut = Buffer();
+            var category = new string('c', 64);
+
+            sut.Add(0, Info, category + "A", "Clicked", null, true);
+            sut.Add(0, Info, category, "Clicked", null, true);
+
+            Assert.AreEqual(2, Bsb1Reader.Read(Raw(sut)).Entries.Count);
+        }
+
+        [Test]
         public void Add_ShouldKeepTheLatestEntriesWhenALaneWraps()
         {
             var sut = Buffer(breadcrumbs: 4);

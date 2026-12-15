@@ -27,6 +27,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             public byte[] Compose;
             public byte[] Last;
             public int LastUsed;
+            public bool LastWhole;
             public uint Written;
 
             public Lane(Bsb1Lane config, int slotsOffset, int entryOffset)
@@ -159,11 +160,12 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 Bsr1.WriteUInt16(slot, 34, (ushort)dataLength);
                 Bsr1.WriteUInt32(slot, 36, 0);
 
-                // A cut message or dropped data can hide a difference, so only whole entries are counted as repeats.
+                // A cut category or message, or dropped data, can hide a difference, so only an entry and a
+                // latest entry that are both whole are counted as repeats.
                 var whole = !categoryCut && (flags & (Bsb1.FlagMessageTruncated | Bsb1.FlagDataDropped)) == 0;
-                result = collapse && whole && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
+                result = collapse && whole && lane.LastWhole && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
                     ? Fold(lane, timeUs, used)
-                    : Commit(lane, timeUs, used);
+                    : Commit(lane, timeUs, used, whole);
 
                 error = Interlocked.Exchange(ref sinkError, null);
             }
@@ -209,7 +211,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             return BreadcrumbWrite.Folded;
         }
 
-        private BreadcrumbWrite Commit(Lane lane, long timeUs, int used)
+        private BreadcrumbWrite Commit(Lane lane, long timeUs, int used, bool whole)
         {
             var k = lane.Written + 1;
             var slot = lane.Compose;
@@ -238,6 +240,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             lane.Compose = lane.Last;
             lane.Last = slot;
             lane.LastUsed = used;
+            lane.LastWhole = whole;
 
             Mirror(slotOffset, copied - 4);
             MirrorLaneWritten(lane);

@@ -79,7 +79,8 @@ namespace BugSplatUnity.Runtime.Reporter
 
             BreadcrumbStore.AddReport(exception.GetType().Name, exception.Message);
 
-            options = options ?? new ReportPostOptions();
+            // A copy, so overlapping posts with one options instance don't share its generated attachments.
+            options = options?.Copy() ?? new ReportPostOptions();
             options.SetSuppressedReportCount(suppressedCount);
 
             yield return Post(stackTrace, options, callback);

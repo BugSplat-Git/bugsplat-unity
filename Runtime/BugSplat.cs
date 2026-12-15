@@ -1030,8 +1030,9 @@ namespace BugSplatUnity
         {
             breadcrumbSettings = settings;
 
-            // As in UseReplay: no file without a native reporter to read it.
-            if (!nativeCrashReportingEnabled && CreateNativeBreadcrumbSink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeBreadcrumbSink)
+            // As in UseReplay: no sink without a native reporter to read it. On WebGL that reporter is the
+            // WebAssembly crash reporter.
+            if (!nativeCrashReportingEnabled && webAssemblyCrashReporter == null && CreateNativeBreadcrumbSink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeBreadcrumbSink)
             {
                 nativeSink = null;
             }
