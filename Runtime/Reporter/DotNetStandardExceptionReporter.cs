@@ -327,7 +327,7 @@ namespace BugSplatUnity.Runtime.Reporter
                 var blob = snapshot();
                 if (blob == null)
                 {
-                    return null;
+                    return;
                 }
 
                 Directory.CreateDirectory(directory);
