@@ -179,11 +179,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 throw new InvalidOperationException("the breadcrumb buffer could not be allocated");
             }
 
-            if (sink is BreadcrumbFileSink file)
-            {
-                file.Open(target.Size);
-            }
-
+            // A file sink opens in Attach, after SetSink has closed the previous sink, which may hold the same file.
             target.SetSink(sink);
         }
 

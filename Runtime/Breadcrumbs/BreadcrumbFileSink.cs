@@ -40,7 +40,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             AttachmentPath = path;
         }
 
-        // Creates the file and maps it. Blocking, so it runs before the sink is handed to the buffer.
+        // Creates the file and maps it. Called by Attach, after any previous sink for the file is closed.
         public void Open(int length)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(AttachmentPath));
