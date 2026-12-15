@@ -187,7 +187,7 @@ Adding a breadcrumb or capturing a log message takes a few microseconds and allo
 | WebGL exceptions and WebAssembly crashes | Yes |
 | Android ANRs, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat keeps `bugsplat-breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. The file is mapped into memory, so adding a breadcrumb does not write to disk. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
+Native crash reporters read a file, so when one is on, BugSplat keeps `bugsplat-breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. That keeps the crashed run's file at the path it registered, which is where bugsplat-android reads it at the next launch; see [replay](#replay) for why it isn't moved aside instead. The file is mapped into memory, so adding a breadcrumb does not write to disk. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
 
 ### For add-on packages
 
