@@ -18,6 +18,7 @@ namespace BugSplatUnity.Runtime.Replay
         private readonly int[] lengths;
         private readonly int dataOffset;
         private readonly byte[] zeros;
+        private readonly byte[] next = new byte[Bsr1.DirectoryEntrySize];
         private uint frameNumber;
         private IReplaySink sink;
 
@@ -105,11 +106,26 @@ namespace BugSplatUnity.Runtime.Replay
 
             lock (gate)
             {
+                // The committed seq 2k must stay above zero, so frame numbers stop at 2^31 - 1.
+                if (frameNumber >= 0x7FFFFFFFu)
+                {
+                    return false;
+                }
+
                 var k = frameNumber + 1;
                 var slot = (int)((k - 1) % (uint)SlotCount);
                 var entry = Bsr1.DirectoryOffset + Bsr1.DirectoryEntrySize * slot;
                 var slotOffset = dataOffset + slot * SlotCapacity;
                 var previousLength = lengths[slot];
+
+                // The entry as it reads once committed, its CRC computed with the even seq it will carry.
+                Array.Clear(next, 0, next.Length);
+                Bsr1.WriteUInt32(next, 0, 2 * k);
+                Bsr1.WriteUInt32(next, 4, (uint)jpeg.Length);
+                Bsr1.WriteUInt16(next, 12, (ushort)Math.Min(width, ushort.MaxValue));
+                Bsr1.WriteUInt16(next, 14, (ushort)Math.Min(height, ushort.MaxValue));
+                Bsr1.WriteInt64(next, 16, Bsr1.ToUnixMicroseconds(captureTimeUtc));
+                Bsr1.WriteUInt32(next, 8, Bsr1.EntryCrc(next, 0, jpeg, 0, jpeg.Length));
 
                 Marshal.WriteInt32(Pointer, entry, unchecked((int)(2 * k - 1)));
                 Thread.MemoryBarrier();
@@ -120,11 +136,7 @@ namespace BugSplatUnity.Runtime.Replay
                     Marshal.Copy(zeros, 0, Pointer + slotOffset + jpeg.Length, previousLength - jpeg.Length);
                 }
 
-                Marshal.WriteInt32(Pointer, entry + 4, jpeg.Length);
-                Marshal.WriteInt32(Pointer, entry + 8, unchecked((int)Bsr1.Crc32(jpeg, 0, jpeg.Length)));
-                Marshal.WriteInt16(Pointer, entry + 12, unchecked((short)Math.Min(width, ushort.MaxValue)));
-                Marshal.WriteInt16(Pointer, entry + 14, unchecked((short)Math.Min(height, ushort.MaxValue)));
-                Marshal.WriteInt64(Pointer, entry + 16, Bsr1.ToUnixMicroseconds(captureTimeUtc));
+                Marshal.Copy(next, 4, Pointer + entry + 4, Bsr1.DirectoryEntrySize - 4);
 
                 Thread.MemoryBarrier();
                 Marshal.WriteInt32(Pointer, entry, unchecked((int)(2 * k)));

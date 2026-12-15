@@ -77,7 +77,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 var length = BitConverter.ToUInt32(blob, e + 4);
                 var payload = (long)dataOffset + (long)i * c;
                 if (seq % 2 != 0 || length > c || payload + length > blob.Length
-                    || Bsr1.Crc32(blob, (int)payload, (int)length) != BitConverter.ToUInt32(blob, e + 8))
+                    || Bsr1.EntryCrc(blob, e, blob, (int)payload, (int)length) != BitConverter.ToUInt32(blob, e + 8))
                 {
                     result.InvalidSlots++;
                     continue;
