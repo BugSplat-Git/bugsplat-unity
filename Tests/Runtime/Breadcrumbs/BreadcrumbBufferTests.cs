@@ -159,6 +159,43 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_ShouldSaturateAFoldedRepeatCount()
+        {
+            var sut = Buffer();
+            sut.Add(0, Info, "ui", "Clicked", null, true);
+            sut.SeedLastRepeatForTests(0, 0xFFFFFFFEu);
+
+            for (var i = 0; i < 3; i++)
+            {
+                now = T0 + (i + 1) * 1000L;
+                Assert.AreEqual(BreadcrumbWrite.Folded, sut.Add(0, Info, "ui", "Clicked", null, true));
+            }
+
+            var entry = Bsb1Reader.Read(Raw(sut)).Entries.Single();
+            Assert.AreEqual(0xFFFFFFFFu, entry.Repeat);
+            Assert.AreEqual(T0 + 3000L, entry.LastTimeUs);
+        }
+
+        [Test]
+        public void Add_ShouldStopBeforeTheSequenceWraps()
+        {
+            var sut = Buffer(4, 4, 128);
+            sut.SeedWrittenForTests(0, Bsb1.MaxEntries - 1);
+
+            Assert.AreEqual(BreadcrumbWrite.Added, sut.Add(0, Info, "ui", "Last", null, true));
+            var before = Raw(sut);
+            Assert.AreEqual(BreadcrumbWrite.Full, sut.Add(0, Info, "ui", "Next", null, true));
+            Assert.AreEqual(BreadcrumbWrite.Full, sut.Add(0, Info, "ui", "Last", null, false));
+            CollectionAssert.AreEqual(before, Raw(sut));
+            Assert.AreEqual(BreadcrumbWrite.Folded, sut.Add(0, Info, "ui", "Last", null, true));
+
+            var entry = Bsb1Reader.Read(Raw(sut)).Entries.Single();
+            Assert.AreEqual(Bsb1.MaxEntries, entry.Seq);
+            Assert.AreEqual(2u, entry.Repeat);
+            Assert.AreEqual(Bsb1.MaxEntries, sut.Written(0));
+        }
+
+        [Test]
         public void Add_ShouldNotFoldEntriesThatDifferInLevelOrData()
         {
             var sut = Buffer();

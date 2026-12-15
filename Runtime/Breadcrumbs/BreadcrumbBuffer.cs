@@ -10,7 +10,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
     {
         Added,
         Folded,
-        Rejected
+        Rejected,
+        Full
     }
 
     // One BSB1 blob in native memory. Writers to a lane take that lane's lock for a few memory copies only.
@@ -165,7 +166,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 var whole = !categoryCut && (flags & (Bsb1.FlagMessageTruncated | Bsb1.FlagDataDropped)) == 0;
                 result = collapse && whole && lane.LastWhole && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
                     ? Fold(lane, timeUs, used)
-                    : Commit(lane, timeUs, used, whole);
+                    : lane.Written >= Bsb1.MaxEntries
+                        ? BreadcrumbWrite.Full
+                        : Commit(lane, timeUs, used, whole);
 
                 error = Interlocked.Exchange(ref sinkError, null);
             }
@@ -198,7 +201,13 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             var slotOffset = lane.SlotsOffset + (int)((k - 1) % (uint)lane.SlotCount) * lane.SlotSize;
 
             Bsr1.WriteInt64(last, 16, timeUs);
-            Bsr1.WriteUInt32(last, 24, ReadUInt32(last, 24) + 1);
+            // Saturates: readers drop an entry whose count wrapped to 0.
+            var repeat = ReadUInt32(last, 24);
+            if (repeat != uint.MaxValue)
+            {
+                Bsr1.WriteUInt32(last, 24, repeat + 1);
+            }
+
             Bsr1.WriteUInt32(last, 4, Bsb1.SlotCrc(2 * k, last, 0, used));
 
             Marshal.WriteInt32(Pointer, slotOffset, unchecked((int)(2 * k - 1)));
@@ -283,6 +292,26 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             {
                 sink = null;
                 sinkError = ex;
+            }
+        }
+
+        // Test hooks: start a lane's entry count, or its latest entry's repeat count, near the format's limits.
+        internal void SeedWrittenForTests(int laneIndex, uint written)
+        {
+            var lane = lanes[laneIndex];
+            lock (lane.Gate)
+            {
+                lane.Written = written;
+                Marshal.WriteInt32(Pointer, lane.EntryOffset + Bsb1.LaneWrittenOffset, unchecked((int)written));
+            }
+        }
+
+        internal void SeedLastRepeatForTests(int laneIndex, uint repeat)
+        {
+            var lane = lanes[laneIndex];
+            lock (lane.Gate)
+            {
+                Bsr1.WriteUInt32(lane.Last, 24, repeat);
             }
         }
 

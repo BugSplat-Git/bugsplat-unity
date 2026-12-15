@@ -40,6 +40,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal const int LaneWrittenOffset = 20;
 
+        // The committed seq 2k must stay above zero, so a lane stops taking new entries at 2^31 - 1.
+        internal const uint MaxEntries = 0x7FFFFFFF;
+
         internal static readonly Bsb1Lane[] DefaultLanes =
         {
             new Bsb1Lane(KindBreadcrumbs, 128, 512),
