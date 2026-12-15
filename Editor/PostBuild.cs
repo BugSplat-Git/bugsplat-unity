@@ -731,7 +731,9 @@ namespace BugSplatUnity.Editor
 				$"# The CLI reads these before SYMBOL_UPLOAD_*, so an unrelated pair in the environment can't win.\n" +
 				$"{SymbolUploadRelease.ClientIdEnvironmentVariable}=\"$SYMBOL_UPLOAD_CLIENT_ID\"\n" +
 				$"{SymbolUploadRelease.ClientSecretEnvironmentVariable}=\"$SYMBOL_UPLOAD_CLIENT_SECRET\"\n" +
-				$"export {SymbolUploadRelease.ClientIdEnvironmentVariable} {SymbolUploadRelease.ClientSecretEnvironmentVariable}\n\n" +
+				$"export {SymbolUploadRelease.ClientIdEnvironmentVariable} {SymbolUploadRelease.ClientSecretEnvironmentVariable}\n" +
+				$"# The CLI prefers an access token to the client pair; one set for another database would win.\n" +
+				$"unset {SymbolUploadRelease.AccessTokenEnvironmentVariable}\n\n" +
 				$"if [ \"$(uname -m)\" = \"x86_64\" ]; then\n" +
 				$"    TARGET=\"{SymbolUploadRelease.MacOSIntel}\"\n" +
 				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOSIntel)}\"\n" +
@@ -739,8 +741,9 @@ namespace BugSplatUnity.Editor
 				$"    TARGET=\"{SymbolUploadRelease.MacOS}\"\n" +
 				$"    EXPECTED_SHA256=\"{SymbolUploadRelease.GetSha256(SymbolUploadRelease.MacOS)}\"\n" +
 				$"fi\n" +
-				// The install folder appears, by a rename, only after its archive passed the hash check.
-				$"BUGSPLAT_CLI_DIR=\"${{TMPDIR:-/tmp}}/bugsplat-cli-{SymbolUploadRelease.Version}-$TARGET\"\n" +
+				// The install folder appears, by a rename, only after its archive passed the hash check. Without
+				// TMPDIR (macOS sets a per-user one), use the user's Caches folder rather than the shared /tmp.
+				$"BUGSPLAT_CLI_DIR=\"${{TMPDIR:-$HOME/Library/Caches}}/bugsplat-cli-{SymbolUploadRelease.Version}-$TARGET\"\n" +
 				$"BUGSPLAT_CLI=\"$BUGSPLAT_CLI_DIR/bugsplat-cli-$TARGET/bugsplat\"\n" +
 				$"if [ ! -x \"$BUGSPLAT_CLI\" ]; then\n" +
 				$"    echo \"Downloading {archive} {SymbolUploadRelease.Version}...\"\n" +
@@ -758,7 +761,8 @@ namespace BugSplatUnity.Editor
 				$"    if ! tar -xzf \"$WORK/{archive}\" -C \"$WORK\" \"bugsplat-cli-$TARGET/bugsplat\" \\\n" +
 				$"        || ! chmod +x \"$WORK/bugsplat-cli-$TARGET/bugsplat\" \\\n" +
 				$"        || ! rm -f \"$WORK/{archive}\" \\\n" +
-				$"        || ! {{ rm -rf \"$BUGSPLAT_CLI_DIR\" && mv \"$WORK\" \"$BUGSPLAT_CLI_DIR\"; }}; then\n" +
+				// A parallel build may have installed it meanwhile and be using it: keep that one.
+				$"        || ! {{ [ -x \"$BUGSPLAT_CLI\" ] && rm -rf \"$WORK\" || {{ rm -rf \"$BUGSPLAT_CLI_DIR\" && mv \"$WORK\" \"$BUGSPLAT_CLI_DIR\"; }}; }}; then\n" +
 				$"        rm -rf \"$WORK\"\n" +
 				$"        echo \"warning: Could not install the BugSplat CLI at $BUGSPLAT_CLI_DIR. Skipping dSYM upload.\"\n" +
 				$"        exit 0\n" +
@@ -1024,6 +1028,8 @@ namespace BugSplatUnity.Editor
 			// In the environment rather than on the command line, where other processes can read them.
 			symUploadProcessInfo.EnvironmentVariables[SymbolUploadRelease.ClientIdEnvironmentVariable] = clientId;
 			symUploadProcessInfo.EnvironmentVariables[SymbolUploadRelease.ClientSecretEnvironmentVariable] = clientSecret;
+			// The CLI prefers an access token to the client pair; one inherited for another database would win.
+			symUploadProcessInfo.EnvironmentVariables.Remove(SymbolUploadRelease.AccessTokenEnvironmentVariable);
 
 			var bounded = timeout > TimeSpan.Zero;
 			var limit = bounded ? $" (stops after {ProcessRunner.FormatDuration(timeout)})" : string.Empty;

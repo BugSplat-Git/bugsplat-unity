@@ -40,6 +40,9 @@ namespace BugSplatUnity.Editor
 		internal const string ClientIdEnvironmentVariable = "BUGSPLAT_CLIENT_ID";
 		internal const string ClientSecretEnvironmentVariable = "BUGSPLAT_CLIENT_SECRET";
 
+		// The CLI uses this before any client pair, so the package clears it for the process it starts.
+		internal const string AccessTokenEnvironmentVariable = "BUGSPLAT_ACCESS_TOKEN";
+
 		internal static string GetSha256(string target) =>
 			target switch
 			{

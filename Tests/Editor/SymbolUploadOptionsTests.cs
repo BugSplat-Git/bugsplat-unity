@@ -104,6 +104,8 @@ namespace BugSplatUnity.EditorTests
 			StringAssert.Contains($"{SymbolUploadRelease.ReleaseUrl}/bugsplat-cli-$TARGET.tar.gz", script);
 			StringAssert.Contains("tar -xzf", script);
 			StringAssert.Contains("export BUGSPLAT_CLIENT_ID BUGSPLAT_CLIENT_SECRET", script);
+			StringAssert.Contains("unset BUGSPLAT_ACCESS_TOKEN", script);
+			StringAssert.DoesNotContain("/tmp", script);
 			StringAssert.Contains("\"$BUGSPLAT_CLI\" symbols upload \\\n    --database \"fred\"", script);
 			StringAssert.Contains("--files \"**/*.dSYM\"", script);
 			StringAssert.Contains($"--files \"{BuildPostprocessors.IosLineNumberMappingsName}\"", script);
