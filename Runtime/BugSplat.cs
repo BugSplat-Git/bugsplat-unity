@@ -929,6 +929,14 @@ namespace BugSplatUnity
         internal void UseReplay(ReplayCapture replay, IReplaySink nativeSink)
         {
             this.replay = replay;
+
+            // The sink is chosen before the native reporter starts. If it then fails to start, frames stay in memory
+            // for C# reports only. A replaced CreateNativeReplaySink is kept as given.
+            if (!nativeCrashReportingEnabled && CreateNativeReplaySink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeReplaySink)
+            {
+                nativeSink = null;
+            }
+
             nativeReplaySinkPath = nativeSink?.AttachmentPath;
 
             if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
@@ -946,6 +954,7 @@ namespace BugSplatUnity
             // Straight after native start, so a crash before the recorder's first frame can't carry the last run's frames.
             if (!replay.TryAttachPendingSink(out var error))
             {
+                DetachNativeLogFile(nativeReplaySinkPath);
                 nativeReplaySinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
             }

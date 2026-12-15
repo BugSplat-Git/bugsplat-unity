@@ -325,7 +325,7 @@ namespace BugSplatUnity.Runtime.Reporter
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"BugSplat warning: could not attach replay frames: {ex.Message}");
+                Debug.LogWarning($"BugSplat warning: could not attach {Bsr1.FileName}: {ex.Message}");
                 return null;
             }
         }

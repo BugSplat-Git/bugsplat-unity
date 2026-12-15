@@ -66,16 +66,25 @@ namespace BugSplatUnity.Runtime.Replay
             screenTexture = EnsureTexture(screenTexture, screenWidth, screenHeight);
             frameTexture = EnsureTexture(frameTexture, width, height);
 
-            ScreenCapture.CaptureScreenshotIntoRenderTexture(screenTexture);
+            // Blit leaves the frame texture active; whatever runs after this end-of-frame callback gets its own back.
+            var active = RenderTexture.active;
+            try
+            {
+                ScreenCapture.CaptureScreenshotIntoRenderTexture(screenTexture);
 
-            // The back buffer comes back upside down on APIs whose texture origin is the top left.
-            if (SystemInfo.graphicsUVStartsAtTop)
-            {
-                Graphics.Blit(screenTexture, frameTexture, new Vector2(1f, -1f), new Vector2(0f, 1f));
+                // The back buffer comes back upside down on APIs whose texture origin is the top left.
+                if (SystemInfo.graphicsUVStartsAtTop)
+                {
+                    Graphics.Blit(screenTexture, frameTexture, new Vector2(1f, -1f), new Vector2(0f, 1f));
+                }
+                else
+                {
+                    Graphics.Blit(screenTexture, frameTexture);
+                }
             }
-            else
+            finally
             {
-                Graphics.Blit(screenTexture, frameTexture);
+                RenderTexture.active = active;
             }
 
             Volatile.Write(ref busy, 1);

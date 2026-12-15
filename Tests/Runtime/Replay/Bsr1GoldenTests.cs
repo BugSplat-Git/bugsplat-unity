@@ -45,7 +45,20 @@ namespace BugSplatUnity.RuntimeTests.Replay
             public long captureTimeMicros;
         }
 
-        static readonly string Directory = Path.GetFullPath("Packages/com.bugsplat.sdk/Tests/Runtime/Replay/Golden~");
+        static readonly string Directory = Path.Combine(PackageRoot(), "Tests", "Runtime", "Replay", "Golden~");
+
+        // A package installed from Git or a registry lives under Library/PackageCache, not Packages/.
+        static string PackageRoot()
+        {
+#if UNITY_EDITOR
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(Bsr1).Assembly);
+            if (package != null)
+            {
+                return package.resolvedPath;
+            }
+#endif
+            return Path.GetFullPath("Packages/com.bugsplat.sdk");
+        }
 
         static readonly string[] Vectors =
         {
