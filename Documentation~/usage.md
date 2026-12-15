@@ -169,7 +169,7 @@ At startup, once the native crash reporter has had the previous run's file, BugS
 
 A package that reports crashes another way can attach the same frames:
 
-- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write: a frame whose image is torn by a write in progress fails its checksum and is skipped. A copy that races a write can still give the frame being written the previous frame's sequence number and time, so at most that one frame plays out of place; `GetReplaySnapshot()` copies between writes and has no such frame.
+- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write: a slot written during the copy fails its checksum, which covers its sequence number and capture time as well as the image, so that frame is dropped rather than played out of place. `GetReplaySnapshot()` copies between writes and loses no frame.
 - `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
 - `bugsplat.ReplayFilePath`: the file native crash reports attach, or null when there is none.
 - `BugSplat.ReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
