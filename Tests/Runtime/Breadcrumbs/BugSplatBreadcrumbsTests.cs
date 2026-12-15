@@ -340,11 +340,13 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             };
 
             string[] attached = null;
+            FileInfo breadcrumbsFile = null;
             Bsb1ReadResult breadcrumbs = null;
             fakeExceptionClient.OnPost = postOptions =>
             {
                 attached = postOptions.AdditionalAttachments.Select(f => f.Name).Where(n => n.StartsWith("bugsplat-")).ToArray();
-                breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(postOptions.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName).FullName));
+                breadcrumbsFile = postOptions.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName);
+                breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(breadcrumbsFile.FullName));
             };
 
             yield return sut.Post(new InvalidOperationException("Inventory is empty"));
@@ -356,7 +358,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual("error", last.Category);
             Assert.AreEqual("error", last.Level);
             Assert.AreEqual("{\"message\":\"Inventory is empty\"}", last.Data);
-            Assert.False(fakeExceptionClient.Calls[0].Options.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName).Directory.Exists, "the copy is deleted after the post");
+            Assert.False(breadcrumbsFile.Directory.Exists, "the copy is deleted after the post");
+            CollectionAssert.DoesNotContain(fakeExceptionClient.Calls[0].Options.AdditionalAttachments, breadcrumbsFile, "the copy is taken off the caller's options");
         }
 
         [UnityTest]
