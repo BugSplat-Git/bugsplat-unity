@@ -1109,6 +1109,18 @@ namespace BugSplatUnity
             }
         }
 
+        // For Shutdown: no more frames reach the native replay file, and native reports stop attaching it, so a
+        // later client (perhaps with replay off) never sends this client's frames.
+        internal void StopNativeReplay()
+        {
+            replay?.DetachSink();
+            if (nativeReplaySinkPath != null)
+            {
+                DetachNativeLogFile(nativeReplaySinkPath);
+                nativeReplaySinkPath = null;
+            }
+        }
+
         /// <summary>
         /// Resolves PersistentDataFileAttachmentPaths against persistentDataPath, dropping entries that are
         /// absolute, missing, or over the size limit, with a warning for each.
