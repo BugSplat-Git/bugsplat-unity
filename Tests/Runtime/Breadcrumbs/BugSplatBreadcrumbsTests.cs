@@ -485,6 +485,18 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.IsNull(sut.BreadcrumbsFilePath);
         }
 
+        [Test]
+        public void StopNativeBreadcrumbs_WithAMemorySink_ShouldUnregisterTheMemory()
+        {
+            string removed = null;
+            BugSplat.CreateNativeBreadcrumbSink = _ => new ReplayMemorySink((name, data, size) => true, Bsb1.FileName, name => removed = name);
+            var sut = BugSplat.CreateFromOptions(options);
+
+            sut.StopNativeBreadcrumbs();
+
+            Assert.AreEqual(Bsb1.FileName, removed);
+        }
+
         [TestCase(true, 23, true)]
         [TestCase(true, 24, false)]
         [TestCase(false, 40, true)]

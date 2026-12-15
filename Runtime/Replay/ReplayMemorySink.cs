@@ -8,11 +8,19 @@ namespace BugSplatUnity.Runtime.Replay
     {
         private readonly AddMemoryAttachment addMemoryAttachment;
         private readonly string fileName;
+        private readonly Action<string> removeMemoryAttachment;
 
-        public ReplayMemorySink(AddMemoryAttachment addMemoryAttachment, string fileName = Bsr1.FileName)
+        public ReplayMemorySink(AddMemoryAttachment addMemoryAttachment, string fileName = Bsr1.FileName, Action<string> removeMemoryAttachment = null)
         {
             this.addMemoryAttachment = addMemoryAttachment;
             this.fileName = fileName;
+            this.removeMemoryAttachment = removeMemoryAttachment;
+        }
+
+        // Takes the memory off the native reporter's attachments, where it supports that.
+        public void Detach()
+        {
+            removeMemoryAttachment?.Invoke(fileName);
         }
 
         public string AttachmentPath => null;

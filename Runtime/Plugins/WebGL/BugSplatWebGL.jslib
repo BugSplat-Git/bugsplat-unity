@@ -18,6 +18,13 @@ var BugSplatWebGLLibrary = {
     return 1;
   },
 
+  BugSplatWebGL_RemoveMemoryAttachment: function (fileName) {
+    var api = Module['BugSplatWebGL'];
+    if (api) {
+      api['detachMemory'](UTF8ToString(fileName));
+    }
+  },
+
   BugSplatWebGL_Disable: function () {
     var api = Module['BugSplatWebGL'];
     if (api) {

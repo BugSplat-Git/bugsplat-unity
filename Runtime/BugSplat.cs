@@ -358,6 +358,7 @@ namespace BugSplatUnity
 
         internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
         private string nativeBreadcrumbSinkPath;
+        private ReplayMemorySink nativeBreadcrumbMemorySink;
 
         private IClientSettingsRepository clientSettings;
         internal IExceptionReporter exceptionReporter;
@@ -1026,7 +1027,7 @@ namespace BugSplatUnity
 #elif UNITY_ANDROID
             return options.UseNativeCrashReportingForAndroid ? CreateBreadcrumbFileSink(alternateRuns: true) : null;
 #elif UNITY_WEBGL
-            return options.CaptureWebAssemblyCrashes ? new ReplayMemorySink(WebAssemblyCrashReporter.AddMemoryAttachment, Bsb1.FileName) : null;
+            return options.CaptureWebAssemblyCrashes ? new ReplayMemorySink(WebAssemblyCrashReporter.AddMemoryAttachment, Bsb1.FileName, WebAssemblyCrashReporter.RemoveMemoryAttachment) : null;
 #else
             return null;
 #endif
@@ -1058,6 +1059,7 @@ namespace BugSplatUnity
             }
 
             nativeBreadcrumbSinkPath = nativeSink?.AttachmentPath;
+            nativeBreadcrumbMemorySink = nativeSink as ReplayMemorySink;
             if (nativeSink == null)
             {
                 return;
@@ -1124,14 +1126,21 @@ namespace BugSplatUnity
         // For Shutdown, as StopNativeReplay: a later client with breadcrumbs off must not send this client's file.
         internal void StopNativeBreadcrumbs()
         {
-            if (nativeBreadcrumbSinkPath == null)
+            if (nativeBreadcrumbSinkPath == null && nativeBreadcrumbMemorySink == null)
             {
                 return;
             }
 
             BreadcrumbStore.DetachSink();
-            DetachNativeLogFile(nativeBreadcrumbSinkPath);
-            nativeBreadcrumbSinkPath = null;
+            if (nativeBreadcrumbSinkPath != null)
+            {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                nativeBreadcrumbSinkPath = null;
+            }
+
+            // WebGL registers the buffer's memory, not a file.
+            nativeBreadcrumbMemorySink?.Detach();
+            nativeBreadcrumbMemorySink = null;
         }
 
         /// <summary>

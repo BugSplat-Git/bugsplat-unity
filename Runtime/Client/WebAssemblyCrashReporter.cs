@@ -19,6 +19,9 @@ namespace BugSplatUnity.Runtime.Client
 
         [DllImport("__Internal")]
         private static extern int BugSplatWebGL_AddMemoryAttachment(string fileName, IntPtr data, int size);
+
+        [DllImport("__Internal")]
+        private static extern void BugSplatWebGL_RemoveMemoryAttachment(string fileName);
 #endif
 
         // Copied from the player's memory into the report when a WebAssembly crash is caught.
@@ -28,6 +31,13 @@ namespace BugSplatUnity.Runtime.Client
             return BugSplatWebGL_AddMemoryAttachment(fileName, data, size) == 1;
 #else
             return false;
+#endif
+        }
+
+        internal static void RemoveMemoryAttachment(string fileName)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            BugSplatWebGL_RemoveMemoryAttachment(fileName);
 #endif
         }
 

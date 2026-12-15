@@ -269,6 +269,9 @@
     },
     attachMemory: function (name, data, size) {
       memoryAttachments[name] = { data: data >>> 0, size: size >>> 0 };
+    },
+    detachMemory: function (name) {
+      delete memoryAttachments[name];
     }
   };
 
