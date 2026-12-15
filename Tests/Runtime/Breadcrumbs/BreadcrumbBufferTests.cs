@@ -187,6 +187,18 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_ShouldNotFoldEntriesWhoseCategoriesWereCut()
+        {
+            var sut = Buffer();
+            var prefix = new string('c', 64);
+
+            sut.Add(0, Info, prefix + "A", "Clicked", null, true);
+            sut.Add(0, Info, prefix + "B", "Clicked", null, true);
+
+            Assert.AreEqual(2, Bsb1Reader.Read(Raw(sut)).Entries.Count);
+        }
+
+        [Test]
         public void Add_ShouldKeepTheLatestEntriesWhenALaneWraps()
         {
             var sut = Buffer(breadcrumbs: 4);

@@ -43,7 +43,20 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
         static readonly Guid SessionId = Guid.Parse("00010203-0405-0607-0809-0a0b0c0d0e0f");
 
-        static readonly string Directory = Path.GetFullPath("Packages/com.bugsplat.sdk/Tests/Runtime/Breadcrumbs/Golden~");
+        static readonly string Directory = Path.Combine(PackageRoot(), "Tests", "Runtime", "Breadcrumbs", "Golden~");
+
+        // A package installed from Git or a registry lives under Library/PackageCache, not Packages/.
+        static string PackageRoot()
+        {
+#if UNITY_EDITOR
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(Bsb1).Assembly);
+            if (package != null)
+            {
+                return package.resolvedPath;
+            }
+#endif
+            return Path.GetFullPath("Packages/com.bugsplat.sdk");
+        }
 
         static readonly string[] Vectors =
         {

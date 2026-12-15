@@ -117,7 +117,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
                 var slot = lane.Compose;
                 var size = lane.SlotSize;
-                var categoryLength = Utf8.Encode(category, slot, Bsb1.SlotHeaderSize, Bsb1.MaxCategory, out _);
+                var categoryLength = Utf8.Encode(category, slot, Bsb1.SlotHeaderSize, Bsb1.MaxCategory, out var categoryCut);
                 var room = size - Bsb1.SlotHeaderSize - categoryLength;
                 var messageLength = Utf8.Encode(message, slot, Bsb1.SlotHeaderSize + categoryLength, room, out var messageCut);
                 room -= messageLength;
@@ -160,7 +160,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 Bsr1.WriteUInt32(slot, 36, 0);
 
                 // A cut message or dropped data can hide a difference, so only whole entries are counted as repeats.
-                var whole = (flags & (Bsb1.FlagMessageTruncated | Bsb1.FlagDataDropped)) == 0;
+                var whole = !categoryCut && (flags & (Bsb1.FlagMessageTruncated | Bsb1.FlagDataDropped)) == 0;
                 result = collapse && whole && lane.Written > 0 && lane.LastUsed == used && SameEntry(lane.Last, slot, used)
                     ? Fold(lane, timeUs, used)
                     : Commit(lane, timeUs, used);

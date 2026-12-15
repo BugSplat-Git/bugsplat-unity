@@ -355,8 +355,6 @@ namespace BugSplatUnity
         }
 
         internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
-        internal IReplaySink pendingBreadcrumbSink;
-        internal float breadcrumbGraceSeconds;
         private string nativeBreadcrumbSinkPath;
 
         private IClientSettingsRepository clientSettings;
@@ -1004,7 +1002,7 @@ namespace BugSplatUnity
 #elif UNITY_IOS
             return options.UseNativeCrashReportingForIos ? CreateBreadcrumbFileSink() : null;
 #elif UNITY_ANDROID
-            return options.UseNativeCrashReportingForAndroid ? CreateBreadcrumbFileSink() : null;
+            return options.UseNativeCrashReportingForAndroid ? CreateBreadcrumbFileSink(alternateRuns: true) : null;
 #elif UNITY_WEBGL
             return options.CaptureWebAssemblyCrashes ? new ReplayMemorySink(WebAssemblyCrashReporter.AddMemoryAttachment, Bsb1.FileName) : null;
 #else
@@ -1012,31 +1010,35 @@ namespace BugSplatUnity
 #endif
         }
 
-        internal static IReplaySink CreateBreadcrumbFileSink(string directoryOverride = null)
+        // alternateRuns: see ReplayCapture.CreateFileSink.
+        internal static IReplaySink CreateBreadcrumbFileSink(string directoryOverride = null, bool alternateRuns = false)
         {
             var root = ReplayCapture.FileSinkDirectory(directoryOverride ?? BreadcrumbsDirectoryOverride,
                 Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
-            return root == null ? null : new BreadcrumbFileSink(Path.GetFullPath(Path.Combine(root, Bsb1.FileName)));
+            if (root == null)
+            {
+                return null;
+            }
+
+            var path = alternateRuns ? ReplayCapture.AlternateRunPath(root, "BugSplatBreadcrumbs", Bsb1.FileName) : Path.Combine(root, Bsb1.FileName);
+            return new BreadcrumbFileSink(Path.GetFullPath(path));
         }
 
         internal void UseBreadcrumbs(BreadcrumbSettings settings, IReplaySink nativeSink)
         {
             breadcrumbSettings = settings;
+
+            // As in UseReplay: no file without a native reporter to read it.
+            if (!nativeCrashReportingEnabled && CreateNativeBreadcrumbSink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeBreadcrumbSink)
+            {
+                nativeSink = null;
+            }
+
             nativeBreadcrumbSinkPath = nativeSink?.AttachmentPath;
             if (nativeSink == null)
             {
                 return;
             }
-
-#if UNITY_ANDROID && !UNITY_EDITOR
-            // The same wait as replay's: from Android 12 the crashed run's file is read after init returns.
-            if (nativeCrashReportingEnabled && AndroidSdkVersion() >= 31 && nativeSink.AttachmentPath != null)
-            {
-                pendingBreadcrumbSink = nativeSink;
-                breadcrumbGraceSeconds = 5f;
-                return;
-            }
-#endif
 
             try
             {
@@ -1044,6 +1046,7 @@ namespace BugSplatUnity
             }
             catch (Exception ex)
             {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
                 nativeBreadcrumbSinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
             }

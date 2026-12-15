@@ -1,9 +1,6 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Threading.Tasks;
-using BugSplatUnity.Runtime.Replay;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -26,16 +23,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private NetworkReachability reachability;
         private bool subscribed;
 
-        internal static BreadcrumbRecorder Attach(GameObject host, BreadcrumbSettings settings, IReplaySink pendingSink, float graceSeconds)
+        internal static BreadcrumbRecorder Attach(GameObject host, BreadcrumbSettings settings)
         {
             var recorder = host.AddComponent<BreadcrumbRecorder>();
             recorder.settings = settings;
             recorder.Subscribe();
-            if (pendingSink != null)
-            {
-                recorder.StartCoroutine(recorder.AttachPendingSink(pendingSink, graceSeconds));
-            }
-
             return recorder;
         }
 
@@ -90,37 +82,6 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private void OnDestroy()
         {
             Detach();
-        }
-
-        private IEnumerator AttachPendingSink(IReplaySink sink, float graceSeconds)
-        {
-            if (graceSeconds > 0)
-            {
-                yield return new WaitForSecondsRealtime(graceSeconds);
-            }
-
-            Exception error = null;
-            var attach = Task.Run(() =>
-            {
-                try
-                {
-                    BreadcrumbStore.AttachSink(sink);
-                }
-                catch (Exception ex)
-                {
-                    error = ex;
-                }
-            });
-
-            while (!attach.IsCompleted)
-            {
-                yield return null;
-            }
-
-            if (error != null)
-            {
-                Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {error.Message}");
-            }
         }
 
         private static void OnLogMessage(string message, string stackTrace, LogType type)

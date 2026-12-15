@@ -17,7 +17,8 @@ namespace BugSplatUnity.EditorTests
 		[Test]
 		public void SdkVersion_ShouldMatchThePackageVersion()
 		{
-			var package = JsonUtility.FromJson<PackageJson>(File.ReadAllText(Path.GetFullPath("Packages/com.bugsplat.sdk/package.json")));
+			var root = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SdkInfo).Assembly)?.resolvedPath ?? Path.GetFullPath("Packages/com.bugsplat.sdk");
+			var package = JsonUtility.FromJson<PackageJson>(File.ReadAllText(Path.Combine(root, "package.json")));
 
 			Assert.AreEqual(package.version, SdkInfo.Version);
 		}

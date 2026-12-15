@@ -115,8 +115,13 @@ namespace BugSplatUnity.Runtime.Replay
 
         internal static string AlternateRunPath(string root)
         {
-            var first = Path.Combine(root, "BugSplatReplayA", Bsr1.FileName);
-            var second = Path.Combine(root, "BugSplatReplayB", Bsr1.FileName);
+            return AlternateRunPath(root, "BugSplatReplay", Bsr1.FileName);
+        }
+
+        internal static string AlternateRunPath(string root, string folder, string fileName)
+        {
+            var first = Path.Combine(root, folder + "A", fileName);
+            var second = Path.Combine(root, folder + "B", fileName);
             if (!File.Exists(first))
             {
                 return first;

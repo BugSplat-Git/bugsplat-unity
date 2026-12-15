@@ -69,7 +69,7 @@ namespace BugSplatUnity.Runtime.Manager
 
 			if (bugSplat.breadcrumbSettings.Enabled && Application.isPlaying)
 			{
-				breadcrumbRecorder = BreadcrumbRecorder.Attach(gameObject, bugSplat.breadcrumbSettings, bugSplat.pendingBreadcrumbSink, bugSplat.breadcrumbGraceSeconds);
+				breadcrumbRecorder = BreadcrumbRecorder.Attach(gameObject, bugSplat.breadcrumbSettings);
 			}
 
 			if (!settings.RegisterLogMessageReceived)

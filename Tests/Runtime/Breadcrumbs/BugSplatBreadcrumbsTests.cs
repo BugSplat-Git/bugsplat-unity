@@ -251,7 +251,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var host = new GameObject("BreadcrumbRecorderTest");
             try
             {
-                recorder = BreadcrumbRecorder.Attach(host, BreadcrumbSettings.From(options), null, 0);
+                recorder = BreadcrumbRecorder.Attach(host, BreadcrumbSettings.From(options));
                 var worker = Task.Run(() =>
                 {
                     Debug.LogWarning("Warning from a worker");
@@ -516,7 +516,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var host = new GameObject("BreadcrumbRecorderTest");
             try
             {
-                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false }, null, 0);
+                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false });
                 sut.CheckFrameTime(100.000);
                 sut.CheckFrameTime(100.016);
                 sut.CheckFrameTime(100.716);
@@ -539,7 +539,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var host = new GameObject("BreadcrumbRecorderTest");
             try
             {
-                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false }, null, 0);
+                var sut = BreadcrumbRecorder.Attach(host, new BreadcrumbSettings { LogMessages = false });
                 var start = Application.internetReachability;
                 var other = start == NetworkReachability.NotReachable ? NetworkReachability.ReachableViaLocalAreaNetwork : NetworkReachability.NotReachable;
                 sut.CheckReachability(start);
