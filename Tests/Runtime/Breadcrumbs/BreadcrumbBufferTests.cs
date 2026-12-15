@@ -240,6 +240,41 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(4, result.Logs.Count());
         }
 
+        // A raw copy taken while a slot is rewritten can hold the slot's old committed seq next to its new
+        // contents and CRC. The CRC covers the seq, so the reader drops that slot rather than misplace it.
+        [Test]
+        public void Read_WhenACopyHoldsASlotsOldSeqNextToItsNewEntry_ShouldDropTheSlot()
+        {
+            var sut = Buffer(breadcrumbs: 4, logs: 4);
+            for (var i = 1; i <= 4; i++)
+            {
+                sut.Add(0, Info, "default", $"Checkpoint {i}", null, true);
+            }
+
+            var before = Raw(sut);
+            sut.Add(0, Info, "default", "Checkpoint 5", null, true);
+            var torn = Raw(sut);
+            var slot = (int)BitConverter.ToUInt32(torn, 128 + 12); // checkpoint 5 replaced checkpoint 1 in slot 0
+            Assert.AreEqual(10u, BitConverter.ToUInt32(torn, slot));
+            System.Buffer.BlockCopy(before, slot, torn, slot, 4);
+
+            var result = Bsb1Reader.Read(torn);
+            Assert.AreEqual(1, result.InvalidSlots);
+            CollectionAssert.AreEqual(
+                new[] { "Checkpoint 2", "Checkpoint 3", "Checkpoint 4" },
+                result.Breadcrumbs.Select(e => e.Message).ToArray());
+
+            // A fold keeps the seq, so a copy taken during one can mix the old repeat count with the new CRC.
+            var unfolded = Raw(sut);
+            Assert.AreEqual(BreadcrumbWrite.Folded, sut.Add(0, Info, "default", "Checkpoint 5", null, true));
+            var folded = Raw(sut);
+            torn = unfolded;
+            System.Buffer.BlockCopy(folded, slot + 4, torn, slot + 4, 4);
+            result = Bsb1Reader.Read(torn);
+            Assert.AreEqual(1, result.InvalidSlots);
+            Assert.AreEqual(3, result.Breadcrumbs.Count());
+        }
+
         [Test]
         public void Add_FromManyThreads_ShouldOnlyEverLeaveValidEntriesForALockFreeReader()
         {

@@ -48,6 +48,14 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("BSCRUMBS");
 
+        // A slot's CRC (slot bytes 4..7): its committed even seq as 4 little-endian bytes, then slot bytes
+        // 8..used. Covering the seq means a raw copy that pairs a slot's old seq with its new contents fails
+        // the check, so readers drop the slot.
+        public static uint SlotCrc(uint seq, byte[] slot, int offset, int used)
+        {
+            return Bsr1.Crc32Update(Bsr1.Crc32(seq), slot, offset + 8, used - 8);
+        }
+
         public static int FirstSlotsOffset(int laneCount)
         {
             return Bsr1.AlignUp(HeaderSize + LaneEntrySize * laneCount, Alignment);

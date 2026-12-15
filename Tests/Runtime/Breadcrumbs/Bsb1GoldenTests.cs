@@ -61,7 +61,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         static readonly string[] Vectors =
         {
             "empty", "basic", "wrapped", "repeat", "torn", "bad-crc", "bad-header-crc", "bad-lane-crc", "truncated",
-            "long", "unknown-lane", "default-size"
+            "long", "unknown-lane", "default-size", "stale-seq"
         };
 
         static byte[] Golden(string name) => File.ReadAllBytes(Path.Combine(Directory, name + ".bsb"));

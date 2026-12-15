@@ -1,3 +1,4 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Replay;
 using System;
 using System.Collections.Generic;
@@ -103,7 +104,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                     var dataLength = BitConverter.ToUInt16(blob, s + 34);
                     var used = 40 + categoryLength + messageLength + dataLength;
                     if (seq % 2 != 0 || level > 4 || repeat < 1 || categoryLength > 64 || used > size
-                        || Bsr1.Crc32(blob, s + 8, used - 8) != BitConverter.ToUInt32(blob, s + 4))
+                        || Bsb1.SlotCrc(seq, blob, s, used) != BitConverter.ToUInt32(blob, s + 4))
                     {
                         result.InvalidSlots++;
                         continue;

@@ -100,8 +100,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             lock (gate)
             {
-                // Mark the slot in progress first: its checksum covers the body but not the seq, so a crash after
-                // the body but before the seq would otherwise leave the new entry under the old seq.
+                // Mark the slot in progress first, so a crash after the body but before the seq leaves an odd seq
+                // that readers skip. Its checksum covers the committed seq, so the new entry would fail it under
+                // the old seq anyway.
                 var seq = Marshal.ReadInt32(source, entryOffset);
                 Marshal.WriteInt32(mapped, entryOffset, unchecked(seq - 1));
                 Thread.MemoryBarrier();

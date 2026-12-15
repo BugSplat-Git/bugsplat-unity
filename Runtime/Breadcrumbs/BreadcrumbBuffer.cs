@@ -199,7 +199,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             Bsr1.WriteInt64(last, 16, timeUs);
             Bsr1.WriteUInt32(last, 24, ReadUInt32(last, 24) + 1);
-            Bsr1.WriteUInt32(last, 4, Bsr1.Crc32(last, 8, used - 8));
+            Bsr1.WriteUInt32(last, 4, Bsb1.SlotCrc(2 * k, last, 0, used));
 
             Marshal.WriteInt32(Pointer, slotOffset, unchecked((int)(2 * k - 1)));
             Thread.MemoryBarrier();
@@ -226,7 +226,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             Bsr1.WriteInt64(slot, 16, timeUs);
             Bsr1.WriteUInt32(slot, 24, 1);
             Array.Clear(slot, used, copied - used);
-            Bsr1.WriteUInt32(slot, 4, Bsr1.Crc32(slot, 8, used - 8));
+            Bsr1.WriteUInt32(slot, 4, Bsb1.SlotCrc(2 * k, slot, 0, used));
 
             Marshal.WriteInt32(Pointer, slotOffset, unchecked((int)(2 * k - 1)));
             Thread.MemoryBarrier();

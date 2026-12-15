@@ -92,6 +92,18 @@ namespace BugSplatUnity.Runtime.Replay
             return Crc32Update(0, data, offset, length);
         }
 
+        // The CRC-32 of value's 4 little-endian bytes.
+        public static uint Crc32(uint value)
+        {
+            var crc = 0xFFFFFFFFu;
+            for (var i = 0; i < 32; i += 8)
+            {
+                crc = CrcTable[(crc ^ (value >> i)) & 0xFF] ^ (crc >> 8);
+            }
+
+            return crc ^ 0xFFFFFFFFu;
+        }
+
         // Continues crc, a previous result (0 to start), over more bytes, as zlib's crc32 does.
         public static uint Crc32Update(uint crc, byte[] data, int offset, int length)
         {
