@@ -250,18 +250,28 @@ namespace BugSplatUnity.Runtime.Reporter
             var replayDirectory = snapshot != null
                 ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
                 : null;
-            FileInfo replayFile = null;
+
+            // The replay goes on a copy, so reports posted at the same time with one options instance each send their own.
+            var postOptions = snapshot != null ? CopyOptions(options) : options;
             var task = Task.Run(
                 async () =>
                 {
-                    if (snapshot != null)
+                    try
                     {
-                        replayFile = AddReplayAttachment(snapshot, replayDirectory, options);
-                    }
+                        if (snapshot != null)
+                        {
+                            AddReplayAttachment(snapshot, replayDirectory, postOptions);
+                        }
 
-                    var result = await exceptionClient.Post(stackTrace, options);
-                    var contents = await result.Content.ReadAsStringAsync();
-                    return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
+                        var result = await exceptionClient.Post(stackTrace, postOptions);
+                        var contents = await result.Content.ReadAsStringAsync();
+                        return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
+                    }
+                    finally
+                    {
+                        // Here rather than after the wait below, which never resumes if the coroutine is stopped.
+                        DeleteTempDirectory(replayDirectory);
+                    }
                 }
             );
 
@@ -271,11 +281,6 @@ namespace BugSplatUnity.Runtime.Reporter
             }
 
             DeleteTempFiles(tempFiles);
-            DeleteTempDirectory(replayDirectory);
-            if (replayFile != null)
-            {
-                options.AdditionalAttachments.Remove(replayFile);
-            }
 
             try
             {
@@ -328,6 +333,27 @@ namespace BugSplatUnity.Runtime.Reporter
                 Debug.LogWarning($"BugSplat warning: could not attach {Bsr1.FileName}: {ex.Message}");
                 return null;
             }
+        }
+
+        internal static ReportPostOptions CopyOptions(IReportPostOptions options)
+        {
+            var copy = new ReportPostOptions
+            {
+                Description = options.Description,
+                Email = options.Email,
+                Key = options.Key,
+                Notes = options.Notes,
+                User = options.User,
+                CrashTypeId = options.CrashTypeId
+            };
+            copy.AdditionalAttachments.AddRange(options.AdditionalAttachments);
+            copy.AdditionalFormDataParams.AddRange(options.AdditionalFormDataParams);
+            foreach (var attribute in options.AdditionalAttributes)
+            {
+                copy.AdditionalAttributes[attribute.Key] = attribute.Value;
+            }
+
+            return copy;
         }
 
         private static void DeleteTempDirectory(string directory)

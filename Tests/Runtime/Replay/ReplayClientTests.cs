@@ -125,6 +125,35 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void CreateFromOptions_WhenTheNativeSinkCannotBeCreated_ShouldStillReportWithReplayInMemory()
+        {
+            BugSplat.CreateNativeReplaySink = _ => throw new ArgumentException("Illegal characters in path.");
+            options.CaptureReplay = true;
+
+            var sut = BugSplat.CreateFromOptions(options);
+
+            Assert.True(sut.ReplayEnabled);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.True(Bsr1Reader.Read(sut.GetReplaySnapshot()).IsReplay);
+        }
+
+        [Test]
+        public void DetachSink_ShouldStopLaterFramesReachingTheFile()
+        {
+            BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
+            options.CaptureReplay = true;
+            var sut = BugSplat.CreateFromOptions(options);
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, DateTime.UtcNow);
+            var before = File.ReadAllBytes(sut.ReplayFilePath);
+
+            sut.replay.DetachSink();
+            sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, DateTime.UtcNow);
+
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(sut.ReplayFilePath));
+            Assert.AreEqual(2, Bsr1Reader.Read(sut.GetReplaySnapshot()).Frames.Count);
+        }
+
+        [Test]
         public void CreateFromOptions_WithAMemoryReadingNativeReporter_ShouldRegisterTheBufferAndWriteNothing()
         {
             var registered = (IntPtr.Zero, 0);
@@ -193,17 +222,27 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
 
             Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
-
-            Directory.CreateDirectory(Path.GetDirectoryName(first));
-            File.WriteAllBytes(first, new byte[] { 1 });
             Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
 
+            // File times are not consulted: a clock set back between runs must not pick the last run's file.
+            Directory.CreateDirectory(Path.GetDirectoryName(first));
             Directory.CreateDirectory(Path.GetDirectoryName(second));
+            File.WriteAllBytes(first, new byte[] { 1 });
             File.WriteAllBytes(second, new byte[] { 2 });
-            File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddMinutes(-1));
+            File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddMinutes(1));
+            File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddMinutes(-1));
             Assert.AreEqual(first, ReplayCapture.AlternateRunPath(directory));
+            Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
+        }
 
-            File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddMinutes(-2));
+        [Test]
+        public void AlternateRunPath_WithoutARecordOfTheLastRun_ShouldAvoidTheOnlyExistingFile()
+        {
+            var first = Path.Combine(directory, "BugSplatReplayA", "bugsplat-replay.bsr");
+            var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
+            Directory.CreateDirectory(Path.GetDirectoryName(first));
+            File.WriteAllBytes(first, new byte[] { 1 });
+
             Assert.AreEqual(second, ReplayCapture.AlternateRunPath(directory));
         }
 
@@ -256,14 +295,15 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 replay = Bsr1Reader.Read(File.ReadAllBytes(files[0].FullName));
             };
 
-            yield return sut.Post(new Exception("BugSplat rocks!"));
+            var callerOptions = new ReportPostOptions();
+            yield return sut.Post(new Exception("BugSplat rocks!"), callerOptions);
 
             CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, attached);
             CollectionAssert.AreEqual(new[] { 1, 2 }, replay.Frames.Select(f => (int)f.Payload[2]).ToArray());
             Assert.AreEqual(1u, replay.Flags);
             replayFile.Refresh();
             Assert.False(replayFile.Directory.Exists, "the copy is deleted after the post");
-            CollectionAssert.DoesNotContain(fakeExceptionClient.Calls[0].Options.AdditionalAttachments, replayFile, "the copy is taken off the caller's options");
+            CollectionAssert.DoesNotContain(callerOptions.AdditionalAttachments, replayFile, "the caller's options are left alone");
         }
     }
 }

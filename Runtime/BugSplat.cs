@@ -746,9 +746,19 @@ namespace BugSplatUnity
             // Registered before the native reporter starts, so a crash reported at the next launch
             // picks up the file the crashed run left behind.
             var replay = CreateReplay(options);
-            var nativeReplaySink = replay != null
-                ? FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog))
-                : null;
+            IReplaySink nativeReplaySink = null;
+            if (replay != null)
+            {
+                // A bad ReplayDirectoryOverride must not stop reporting from starting; frames stay in memory.
+                try
+                {
+                    nativeReplaySink = FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog));
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {ex.Message}");
+                }
+            }
             if (nativeReplaySink?.AttachmentPath != null)
             {
                 nativeAttachments.Add(nativeReplaySink.AttachmentPath);
