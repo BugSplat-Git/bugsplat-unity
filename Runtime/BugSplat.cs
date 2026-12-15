@@ -1121,6 +1121,19 @@ namespace BugSplatUnity
             }
         }
 
+        // For Shutdown, as StopNativeReplay: a later client with breadcrumbs off must not send this client's file.
+        internal void StopNativeBreadcrumbs()
+        {
+            if (nativeBreadcrumbSinkPath == null)
+            {
+                return;
+            }
+
+            BreadcrumbStore.DetachSink();
+            DetachNativeLogFile(nativeBreadcrumbSinkPath);
+            nativeBreadcrumbSinkPath = null;
+        }
+
         /// <summary>
         /// Resolves PersistentDataFileAttachmentPaths against persistentDataPath, dropping entries that are
         /// absolute, missing, or over the size limit, with a warning for each.

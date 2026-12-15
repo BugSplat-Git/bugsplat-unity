@@ -105,6 +105,7 @@ namespace BugSplatUnity
                 // pending at end of frame.
                 runtime.Detach();
                 runtime.BugSplat?.StopNativeReplay();
+                runtime.BugSplat?.StopNativeBreadcrumbs();
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }
 

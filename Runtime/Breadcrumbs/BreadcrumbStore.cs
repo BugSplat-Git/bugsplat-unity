@@ -187,6 +187,12 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             target.SetSink(sink);
         }
 
+        // Waits for writes in progress, then stops mirroring breadcrumbs to the native file. The buffer keeps recording.
+        public static void DetachSink()
+        {
+            buffer?.SetSink(null);
+        }
+
         internal static BugSplatBreadcrumbLevel LevelOf(LogType type)
         {
             switch (type)
