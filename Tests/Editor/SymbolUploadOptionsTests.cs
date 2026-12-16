@@ -112,5 +112,13 @@ namespace BugSplatUnity.EditorTests
 			StringAssert.DoesNotContain("--client-secret", script);
 			StringAssert.DoesNotContain("--clientSecret", script);
 		}
+
+		[Test]
+		public void IosUploadPhaseScript_ShouldOnlyRunTheScriptFile()
+		{
+			Assert.AreEqual(
+				"SCRIPT=\"$PROJECT_DIR/bugsplat-upload-symbols.sh\"\nif [ -f \"$SCRIPT\" ]; then /bin/sh \"$SCRIPT\"; fi",
+				BuildPostprocessors.IosUploadPhaseScript);
+		}
 	}
 }

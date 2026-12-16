@@ -4,8 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using BugSplatDotNetStandard;
@@ -558,7 +556,7 @@ namespace BugSplatUnity.Editor
 			project.AddBuildProperty(mainTargetGuid, "ENABLE_BITCODE", "NO");
 			project.SetBuildProperty(mainTargetGuid, "DEBUG_INFORMATION_FORMAT", "dwarf-with-dsym");
 
-			project = HandleUploadSymbols(mainTargetGuid, project, options);
+			HandleUploadSymbols(mainTargetGuid, project, pathToBuiltProject, options);
 
 			File.WriteAllText(projectPath, project.WriteToString());
 
@@ -648,10 +646,25 @@ namespace BugSplatUnity.Editor
 			project.SetCompileFlagsForFile(targetGuid, bridgeGuid, flags);
 		}
 
-		private static PBXProject HandleUploadSymbols(string targetGuid, PBXProject project, BugSplatOptions options)
+		private static void HandleUploadSymbols(string targetGuid, PBXProject project, string pathToBuiltProject, BugSplatOptions options)
 		{
+			var scriptPath = Path.Combine(pathToBuiltProject, IosUploadScriptName);
+			var pbxproj = project.WriteToString();
+
+			if (pbxproj.Contains(OldIosUploadPhaseName))
+			{
+				Debug.LogWarning(
+					$"BugSplat: the Xcode project has an '{OldIosUploadPhaseName}' build phase from an older BugSplat version, which uploads " +
+					"under the version it was exported with. Delete it in Xcode (Unity-iPhone target > Build Phases), or export with Replace. If it was " +
+					"generated before 5.0.0 it contains your symbol upload Client ID and Secret in plain text - rotate them.");
+			}
+
 			if (!options.UploadDebugSymbolsForIos)
-				return project;
+			{
+				// Exporting with Append keeps the phase from an earlier export, which does nothing without the script.
+				File.Delete(scriptPath);
+				return;
+			}
 
 			if (!BugSplatSymbolUploadCredentials.TryResolve(options.Database, out _, out _))
 			{
@@ -669,48 +682,26 @@ namespace BugSplatUnity.Editor
 			// and the generated script carries no path from the machine that ran the Unity build.
 			var credentialsRelativePath = BugSplatSymbolUploadCredentials.GetCredentialsPathRelativeToHome(options.Database);
 
-			const string shellPath = "/bin/sh";
-			const int index = 999;
-			const string name = "Upload dSYM files to BugSplat";
-			var shellScript = GetIosUploadScript(options.Database, application, version, credentialsRelativePath);
+			File.WriteAllText(scriptPath, GetIosUploadScript(options.Database, application, version, credentialsRelativePath));
 
-			// GetShellScriptBuildPhaseForTarget doesn't find a phase this method wrote in an earlier export -
-			// once the project has been saved and read back, its script no longer compares equal - and
-			// PBXProject has no way to remove a phase. Inserting regardless would leave two phases, the older
-			// one still uploading under its old names and, before 5.0.0, carrying credentials inlined into
-			// project.pbxproj. So the comparison and the removal happen in the serialized project instead:
-			// an identical phase is kept as it is, and any other phase of this name is replaced.
-			var pbxproj = RemoveShellScriptBuildPhasesNamed(project.WriteToString(), name, out var removedPhases);
-			var updated = new PBXProject();
-			updated.ReadFromString(pbxproj);
-			updated.InsertShellScriptBuildPhase(index, targetGuid, name, shellPath, shellScript);
-
-			if (removedPhases.Length == 0)
-				return updated;
-
-			RemoveShellScriptBuildPhasesNamed(updated.WriteToString(), name, out var insertedPhase);
-			if (WithoutObjectIds(insertedPhase) == WithoutObjectIds(removedPhases))
-				return project;
-
-			if (removedPhases.Contains("--clientSecret"))
-			{
-				Debug.LogWarning(
-					$"BugSplat: replaced the Xcode project's '{name}' build phase. The old one was generated before 5.0.0 and " +
-					"contained your symbol upload Client ID and Secret in plain text - rotate them if this project was ever shared or committed.");
-			}
-			else
-			{
-				Debug.Log($"BugSplat: replaced the Xcode project's '{name}' build phase from an earlier export.");
-			}
-
-			return updated;
+			// The phase only runs the script, so it is the same for every export and is added once. Match the path
+			// it runs: the bare file name also appears when the script is only listed in Xcode's navigator.
+			if (!pbxproj.Contains("$PROJECT_DIR/" + IosUploadScriptName))
+				project.InsertShellScriptBuildPhase(999, targetGuid, "Upload symbols to BugSplat", "/bin/sh", IosUploadPhaseScript);
 		}
 
 #endif
 
+		const string OldIosUploadPhaseName = "Upload dSYM files to BugSplat";
+		internal const string IosUploadScriptName = "bugsplat-upload-symbols.sh";
+		internal const string IosUploadPhaseScript =
+			"SCRIPT=\"$PROJECT_DIR/" + IosUploadScriptName + "\"\n" +
+			"if [ -f \"$SCRIPT\" ]; then /bin/sh \"$SCRIPT\"; fi";
+
 		/// <summary>
-		/// The Xcode build phase that uploads an iOS build's dSYMs and line number mappings. It runs on
-		/// the Mac that builds the Xcode project, so it downloads and verifies the BugSplat CLI itself.
+		/// The script that uploads an iOS build's dSYMs and line number mappings, written into the Xcode
+		/// project and run by its build phase. It runs on the Mac that builds the Xcode project, so it
+		/// downloads and verifies the BugSplat CLI itself.
 		/// </summary>
 		internal static string GetIosUploadScript(string database, string application, string version, string credentialsRelativePath)
 		{
@@ -790,73 +781,6 @@ namespace BugSplatUnity.Editor
 				$"        --files \"{IosLineNumberMappingsName}\" \\\n" +
 				$"        --directory \"${{PROJECT_DIR}}\"\n" +
 				$"fi";
-		}
-
-		// Drops the object ID that starts each object declaration, so two phases compare by content alone.
-		// Hex anywhere else, such as a version in the script, still counts.
-		internal static string WithoutObjectIds(string pbxprojObjects) => Regex.Replace(pbxprojObjects, @"(?m)^(\s*)[0-9A-Fa-f]{24}\b", "$1");
-
-		// Removes every PBXShellScriptBuildPhase called `name` from project.pbxproj text, and its entries
-		// in targets' buildPhases lists. removedPhases returns the removed objects' text. Works on the
-		// multi-line layout PBXProject.WriteToString and Xcode both write for build phases.
-		internal static string RemoveShellScriptBuildPhasesNamed(string pbxproj, string name, out string removedPhases)
-		{
-			var lines = pbxproj.Split('\n');
-			var objectStart = new Regex(@"^\s*([0-9A-Fa-f]{24})\b[^=]*=\s*\{\s*$");
-			var objectEnd = new Regex(@"^\s*\};\s*$");
-			var nameLine = new Regex(
-				@"^\s*name\s*=\s*(""" + Regex.Escape(name) + @"""|" +
-				Regex.Escape(name) + @");\s*$");
-
-			var removedGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			var removed = new StringBuilder();
-			var kept = new List<string>(lines.Length);
-
-			for (var i = 0; i < lines.Length; i++)
-			{
-				var start = objectStart.Match(lines[i]);
-				if (start.Success)
-				{
-					var end = i + 1;
-					while (end < lines.Length && !objectEnd.IsMatch(lines[end]) && !objectStart.IsMatch(lines[end]))
-						end++;
-
-					if (end < lines.Length && objectEnd.IsMatch(lines[end]))
-					{
-						var isShellScriptPhase = false;
-						var hasName = false;
-						for (var j = i + 1; j < end; j++)
-						{
-							isShellScriptPhase |= lines[j].Contains("isa = PBXShellScriptBuildPhase;");
-							hasName |= nameLine.IsMatch(lines[j]);
-						}
-
-						if (isShellScriptPhase && hasName)
-						{
-							removedGuids.Add(start.Groups[1].Value);
-							for (var j = i; j <= end; j++)
-								removed.Append(lines[j]).Append('\n');
-							i = end;
-							continue;
-						}
-					}
-				}
-
-				kept.Add(lines[i]);
-			}
-
-			removedPhases = removed.ToString();
-			if (removedGuids.Count == 0)
-				return pbxproj;
-
-			var reference = new Regex(@"^\s*([0-9A-Fa-f]{24})\b[^,=]*,\s*$");
-			kept.RemoveAll(line =>
-			{
-				var match = reference.Match(line);
-				return match.Success && removedGuids.Contains(match.Groups[1].Value);
-			});
-
-			return string.Join("\n", kept);
 		}
 
 #if UNITY_ANDROID
