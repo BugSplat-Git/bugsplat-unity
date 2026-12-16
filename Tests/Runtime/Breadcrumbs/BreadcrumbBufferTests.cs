@@ -405,6 +405,22 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void SetSink_AfterAFailedWrite_ShouldCloseTheFailedFileSink()
+        {
+            var sut = Buffer();
+            var sink = new BreadcrumbFileSink(Path.Combine(directory, Bsb1.FileName)) { ForceWriteBehind = true };
+            sut.SetSink(sink);
+            sink.FailWritesForTests(new IOException("disk full"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("will not include breadcrumbs.*disk full"));
+
+            sut.Add(0, Info, "default", "Dropped from the file", null, true);
+            Assert.True(sink.IsOpen);
+            sut.SetSink(null);
+
+            Assert.False(sink.IsOpen);
+        }
+
+        [Test]
         public void MemorySink_ShouldRegisterTheBlobUnderTheBreadcrumbsFileName()
         {
             var sut = Buffer();

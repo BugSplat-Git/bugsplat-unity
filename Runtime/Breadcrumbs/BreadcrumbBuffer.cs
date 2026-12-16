@@ -46,6 +46,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private readonly Lane[] lanes;
         private readonly Func<long> clock;
         private volatile IReplaySink sink;
+        // The file sink to close at the next SetSink. A failed write clears sink but not this.
+        private BreadcrumbFileSink openFile;
         private Exception sinkError;
 
         public IntPtr Pointer { get; }
@@ -320,15 +322,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             LockAll();
             try
             {
-                var previous = sink;
                 sink = null;
 
                 // Closed before the next sink opens, which may be the same file: no write from the old one can land after.
-                if (previous is BreadcrumbFileSink previousFile && !ReferenceEquals(previous, replaySink))
+                if (!ReferenceEquals(openFile, replaySink))
                 {
-                    previousFile.Close();
+                    openFile?.Close();
                 }
 
+                openFile = replaySink as BreadcrumbFileSink;
                 replaySink?.Attach(Pointer, Size);
                 sink = replaySink;
             }

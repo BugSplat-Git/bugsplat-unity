@@ -35,6 +35,13 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal bool ForceWriteBehind { get; set; }
 
+        internal bool IsOpen => map != null || stream != null;
+
+        internal void FailWritesForTests(Exception error)
+        {
+            Volatile.Write(ref writeError, error);
+        }
+
         public BreadcrumbFileSink(string path)
         {
             AttachmentPath = path;
@@ -145,7 +152,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             lock (writeGate)
             {
-                stream?.Dispose();
+                try
+                {
+                    stream?.Dispose();
+                }
+                catch (IOException)
+                {
+                    // Disposing flushes, which fails again if a write did, on a full disk for example.
+                }
+
                 stream = null;
             }
 
