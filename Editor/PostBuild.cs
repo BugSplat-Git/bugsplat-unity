@@ -684,8 +684,9 @@ namespace BugSplatUnity.Editor
 
 			File.WriteAllText(scriptPath, GetIosUploadScript(options.Database, application, version, credentialsRelativePath));
 
-			// The phase only runs the script, so it is the same for every export and is added once.
-			if (!pbxproj.Contains(IosUploadScriptName))
+			// The phase only runs the script, so it is the same for every export and is added once. Match the path
+			// it runs: the bare file name also appears when the script is only listed in Xcode's navigator.
+			if (!pbxproj.Contains("$PROJECT_DIR/" + IosUploadScriptName))
 				project.InsertShellScriptBuildPhase(999, targetGuid, "Upload symbols to BugSplat", "/bin/sh", IosUploadPhaseScript);
 		}
 
