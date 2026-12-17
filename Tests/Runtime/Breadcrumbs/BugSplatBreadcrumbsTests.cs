@@ -222,6 +222,18 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Initialize_ThatThrows_ShouldLeaveBreadcrumbsOff()
+        {
+            BreadcrumbStore.ResetForTests();
+            options.Database = "";
+
+            Assert.Throws<ArgumentException>(() => BugSplat.Initialize(options));
+            BugSplatBreadcrumbs.Add("Ignored");
+
+            Assert.IsNull(BreadcrumbStore.Buffer);
+        }
+
+        [Test]
         public void Add_ShouldStampWithTheClockReplayUses()
         {
             BugSplat.IsReplaySupported = (out string reason) =>

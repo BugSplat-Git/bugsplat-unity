@@ -798,7 +798,6 @@ namespace BugSplatUnity
             // picks up the file the crashed run left behind. Breadcrumbs come before replay, so on
             // Windows the larger replay file is the one left out if the attachment list is full.
             var breadcrumbSettings = BreadcrumbSettings.From(options);
-            breadcrumbSettings.Apply();
             IReplaySink nativeBreadcrumbSink = null;
             if (breadcrumbSettings.Enabled)
             {
@@ -914,6 +913,8 @@ namespace BugSplatUnity
                 }
             }
 
+            // Not before the constructor, which can throw: capture must not start for a client that was never created.
+            breadcrumbSettings.Apply();
             bugSplat.UseBreadcrumbs(breadcrumbSettings, nativeBreadcrumbSink);
 
             if (replay != null)
