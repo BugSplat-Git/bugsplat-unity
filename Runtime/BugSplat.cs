@@ -822,6 +822,13 @@ namespace BugSplatUnity
                     Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
                 }
             }
+
+            // The buffer is shared and has one file. The initialized client's file already holds every breadcrumb.
+            if (nativeBreadcrumbSink?.AttachmentPath != null && Instance?.nativeBreadcrumbSinkPath != null)
+            {
+                nativeBreadcrumbSink = null;
+            }
+
             if (nativeBreadcrumbSink?.AttachmentPath != null)
             {
                 nativeAttachments.Add(nativeBreadcrumbSink.AttachmentPath);
@@ -933,8 +940,9 @@ namespace BugSplatUnity
             }
 
             // Not before the constructor, which can throw: capture must not start for a client that was never created.
-            // The store is shared, so a client with breadcrumbs off leaves another client's capture alone.
-            if (breadcrumbSettings.Enabled)
+            // The store is shared, so a client with breadcrumbs off leaves another client's capture alone, and while the
+            // initialized client has them on, its choice of what to capture holds.
+            if (breadcrumbSettings.Enabled && Instance?.breadcrumbSettings.Enabled != true)
             {
                 breadcrumbSettings.Apply();
             }

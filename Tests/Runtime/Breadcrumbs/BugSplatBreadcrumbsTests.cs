@@ -154,6 +154,29 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void CreateFromOptions_WhileTheInitializedClientHasBreadcrumbs_ShouldKeepItsSettingsAndFile()
+        {
+            BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(directory);
+            options.MinimumLogLevel = BugSplatBreadcrumbLevel.Error;
+            options.BreadcrumbsForReports = false;
+            var initialized = BugSplat.Initialize(options);
+
+            options.MinimumLogLevel = BugSplatBreadcrumbLevel.Debug;
+            options.BreadcrumbsForReports = true;
+            var other = BugSplat.CreateFromOptions(options);
+            BreadcrumbStore.AddLogLine("Left out by the initialized client", LogType.Warning);
+            BreadcrumbStore.AddReport("Exception: left out too");
+            BugSplatBreadcrumbs.Add("Kept");
+
+            var messages = Bsb1Reader.Read(ReadShared(initialized.BreadcrumbsFilePath)).Entries.Select(e => e.Message).ToArray();
+            CollectionAssert.Contains(messages, "Kept");
+            CollectionAssert.DoesNotContain(messages, "Left out by the initialized client");
+            CollectionAssert.DoesNotContain(messages, "Exception reported: Exception");
+            Assert.IsNull(other.BreadcrumbsFilePath);
+            Assert.IsNotNull(other.GetBreadcrumbsSnapshot());
+        }
+
+        [Test]
         public void Shutdown_ShouldStopCapture()
         {
             BugSplat.Initialize(options);
