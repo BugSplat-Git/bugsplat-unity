@@ -1160,6 +1160,7 @@ namespace BugSplatUnity
                 return;
             }
 
+            nativeBreadcrumbClient = this;
             try
             {
                 BreadcrumbStore.AttachSink(nativeSink);
@@ -1218,7 +1219,11 @@ namespace BugSplatUnity
             }
         }
 
-        // For Shutdown, as StopNativeReplay: a later client with breadcrumbs off must not send this client's file.
+        // The client whose breadcrumbs native crash reports attach.
+        private static BugSplat nativeBreadcrumbClient;
+
+        // For Shutdown, as StopNativeReplay, and for Initialize with breadcrumbs off after an earlier client had them on:
+        // a later client with breadcrumbs off must not send this client's file.
         internal void StopNativeBreadcrumbs()
         {
             if (nativeBreadcrumbSinkPath == null && nativeBreadcrumbMemorySink == null)
@@ -1226,6 +1231,7 @@ namespace BugSplatUnity
                 return;
             }
 
+            nativeBreadcrumbClient = null;
             BreadcrumbStore.DetachSink();
             if (nativeBreadcrumbSinkPath != null)
             {

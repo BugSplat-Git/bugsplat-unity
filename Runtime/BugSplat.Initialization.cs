@@ -90,6 +90,11 @@ namespace BugSplatUnity
             var bugSplat = CreateFromOptions(options);
             // On or off: a client created earlier may have configured the shared store, and this one decides from now on.
             bugSplat.breadcrumbSettings.Apply();
+            if (!bugSplat.breadcrumbSettings.Enabled)
+            {
+                nativeBreadcrumbClient?.StopNativeBreadcrumbs();
+            }
+
             runtime = BugSplatRuntime.Create(bugSplat, hostSettings);
             Instance = bugSplat;
             return bugSplat;
@@ -126,6 +131,7 @@ namespace BugSplatUnity
             runtime = null;
             Instance = null;
             BreadcrumbStore.Disable();
+            nativeBreadcrumbClient = null;
         }
 
         // BeforeSceneLoad is earlier than any Awake, which is what the native reporters need: on

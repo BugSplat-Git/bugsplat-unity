@@ -196,8 +196,12 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void Initialize_WithBreadcrumbsOff_ShouldStopAnEarlierClientsCapture()
+        public void Initialize_WithBreadcrumbsOff_ShouldStopAnEarlierClientsCaptureAndNativeAttachment([Values] bool memorySink)
         {
+            string unregistered = null;
+            BugSplat.CreateNativeBreadcrumbSink = _ => memorySink
+                ? new ReplayMemorySink((name, data, size) => true, Bsb1.FileName, name => unregistered = name)
+                : BugSplat.CreateBreadcrumbFileSink(directory);
             var earlier = BugSplat.CreateFromOptions(options);
             BugSplatBreadcrumbs.Add("Before");
             options.CaptureBreadcrumbs = false;
@@ -205,6 +209,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             BugSplatBreadcrumbs.Add("After");
 
+            Assert.AreEqual(memorySink ? Bsb1.FileName : null, unregistered);
+            Assert.IsNull(earlier.BreadcrumbsFilePath, "native crash reports no longer attach the file");
             Assert.IsNull(earlier.GetBreadcrumbsSnapshot());
             CollectionAssert.AreEqual(new[] { "Before" }, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray());
         }
