@@ -167,7 +167,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Writer_ShouldReproduceDefaultSize()
         {
-            var b = Make("unity", "5.2.0", Bsb1.DefaultLanes);
+            var b = Make("unity", "5.2.0", Crumbs(128, 512), Logs(256, 512));
             Add(b, 0, 250, Info, "lifecycle", "Focus gained");
             Add(b, 0, 1250, Info, "navigation", "Scene loaded", "{\"scene\":\"Level1\"}");
             Add(b, 1, 2250, Debug, "unity", "Debug line");

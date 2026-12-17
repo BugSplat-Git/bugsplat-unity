@@ -58,7 +58,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var sut = new BreadcrumbBuffer(Bsb1.DefaultLanes, T0, Guid.NewGuid(), "unity", "1.2.3", () => T0);
 
             Assert.AreEqual(0, sut.Pointer.ToInt64() % 64);
-            Assert.AreEqual(196800, sut.Size);
+            Assert.AreEqual(786624, sut.Size);
             var result = Bsb1Reader.Read(Raw(sut));
             Assert.True(result.Valid);
             Assert.AreEqual("unity", result.Sdk);
@@ -509,8 +509,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         public void Add_Cost_ShouldBeAMemoryCopyEvenWithAFileSink()
         {
             const int calls = 20000;
-            var memory = Buffer(breadcrumbs: 128, logs: 256, size: 512);
-            var mapped = Buffer(breadcrumbs: 128, logs: 256, size: 512);
+            var memory = Buffer(breadcrumbs: 128, logs: 256, size: 2048);
+            var mapped = Buffer(breadcrumbs: 128, logs: 256, size: 2048);
             var sink = new BreadcrumbFileSink(Path.Combine(directory, "mapped.bsb"));
             sink.Open(mapped.Size);
             mapped.SetSink(sink);
@@ -543,14 +543,14 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         double MeasureFileWrites(int calls)
         {
             Directory.CreateDirectory(directory);
-            var slot = new byte[512];
+            var slot = new byte[2048];
             using (var file = new FileStream(Path.Combine(directory, "written.bsb"), FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
             {
-                file.SetLength(196800);
+                file.SetLength(786624);
                 var watch = Stopwatch.StartNew();
                 for (var i = 0; i < calls; i++)
                 {
-                    file.Seek(192 + (i % 128) * 512, SeekOrigin.Begin);
+                    file.Seek(192 + (i % 128) * 2048, SeekOrigin.Begin);
                     file.Write(slot, 0, slot.Length);
                     file.Flush();
                 }

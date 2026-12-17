@@ -45,8 +45,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal static readonly Bsb1Lane[] DefaultLanes =
         {
-            new Bsb1Lane(KindBreadcrumbs, 128, 512),
-            new Bsb1Lane(KindLogs, 256, 512)
+            new Bsb1Lane(KindBreadcrumbs, 128, 2048),
+            new Bsb1Lane(KindLogs, 256, 2048)
         };
 
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("BSCRUMBS");
