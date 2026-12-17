@@ -36,7 +36,7 @@ namespace BugSplatUnity
     /// Experimental: the breadcrumbs API and file format may change. Breadcrumbs are short markers of what happened
     /// before a crash or error ("Level loaded", "Purchase started"). BugSplat keeps the most recent ones in memory,
     /// with the warnings and errors from Unity's log kept apart so log spam can never push them out, and attaches
-    /// them to reports as bugsplat-breadcrumbs.bsb.
+    /// them to reports as breadcrumbs.bsb.
     /// Breadcrumbs are off by default: turn them on with CaptureBreadcrumbs on BugSplatOptions. Every call is safe
     /// from any thread, works with replay off, and does nothing while breadcrumbs are off, which includes the time
     /// before BugSplat initializes.

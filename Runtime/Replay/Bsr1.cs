@@ -5,7 +5,7 @@ namespace BugSplatUnity.Runtime.Replay
 {
     internal static class Bsr1
     {
-        internal const string FileName = "bugsplat-replay.bsr";
+        internal const string FileName = "replay.bsr";
         internal const int HeaderSize = 128;
         internal const int DirectoryOffset = 128;
         internal const int DirectoryEntrySize = 32;

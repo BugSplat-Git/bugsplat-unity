@@ -441,7 +441,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 return true;
             }, Bsb1.FileName));
 
-            Assert.AreEqual("bugsplat-breadcrumbs.bsb", name);
+            Assert.AreEqual("breadcrumbs.bsb", name);
             Assert.AreEqual((sut.Pointer, sut.Size), registered);
         }
 

@@ -7,7 +7,7 @@ using BugSplatUnity.Runtime.Replay;
 
 namespace BugSplatUnity.Runtime.Breadcrumbs
 {
-    // Keeps bugsplat-breadcrumbs.bsb on disk in step with the buffer for native crash reporters that read files.
+    // Keeps breadcrumbs.bsb on disk in step with the buffer for native crash reporters that read files.
     // The file is mapped into memory, so a breadcrumb costs a memory copy rather than a write call; the pages
     // belong to the operating system, which keeps them when the process crashes. Where mapping fails, a
     // background thread writes the file instead.

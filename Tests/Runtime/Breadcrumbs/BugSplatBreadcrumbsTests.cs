@@ -579,7 +579,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var callerOptions = new ReportPostOptions();
             yield return sut.Post(new InvalidOperationException("Inventory is empty"), callerOptions);
 
-            CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
+            CollectionAssert.AreEqual(new[] { "breadcrumbs.bsb" }, attached);
             var last = breadcrumbs.Breadcrumbs.Last();
             Assert.AreEqual("Opened inventory", breadcrumbs.Breadcrumbs.First().Message);
             Assert.AreEqual("Exception reported: InvalidOperationException", last.Message);
@@ -656,7 +656,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 yield return null;
             }
 
-            CollectionAssert.AreEqual(new[] { "bugsplat-breadcrumbs.bsb" }, attached);
+            CollectionAssert.AreEqual(new[] { "breadcrumbs.bsb" }, attached);
             Assert.AreEqual("Opened settings", breadcrumbs.Breadcrumbs.Single().Message);
             Assert.IsEmpty(postOptions.AdditionalAttachments);
             Assert.AreNotSame(postOptions, posted);
@@ -677,7 +677,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             yield return sut.Post(new ArgumentException("bad map"));
 
-            Assert.AreEqual("bugsplat-breadcrumbs.bsb", webClient.FileName);
+            Assert.AreEqual("breadcrumbs.bsb", webClient.FileName);
             var breadcrumbs = Bsb1Reader.Read(webClient.File);
             CollectionAssert.AreEqual(new[] { "Opened map", "Exception reported: ArgumentException" }, breadcrumbs.Breadcrumbs.Select(e => e.Message).ToArray());
         }
@@ -744,9 +744,9 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [TestCase("", false, "save.dat")]
-        [TestCase("bugsplat-breadcrumbs.bsb", false, "bugsplat-breadcrumbs.bsb,save.dat")]
-        [TestCase("bugsplat-replay.bsr", false, "bugsplat-replay.bsr,save.dat")]
-        [TestCase("", true, "bugsplat-breadcrumbs.bsb,save.dat")]
+        [TestCase("breadcrumbs.bsb", false, "breadcrumbs.bsb,save.dat")]
+        [TestCase("replay.bsr", false, "replay.bsr,save.dat")]
+        [TestCase("", true, "breadcrumbs.bsb,save.dat")]
         public void DeleteLeftoverFiles_ShouldDeleteOnlyFilesNoClientUses(string attached, bool storeOn, string left)
         {
             BugSplat.BreadcrumbsDirectoryOverride = directory;

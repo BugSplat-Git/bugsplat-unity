@@ -120,7 +120,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
         public void CreateFromOptions_WithAFileReadingNativeReporter_ShouldReplaceThePreviousRunsFileBeforeReturning()
         {
             BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
-            var path = Path.Combine(directory, "bugsplat-replay.bsr");
+            var path = Path.Combine(directory, "replay.bsr");
             Directory.CreateDirectory(directory);
             File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
             options.CaptureReplay = true;
@@ -135,7 +135,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
 
             sut.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
             Assert.AreEqual(1, Bsr1Reader.Read(File.ReadAllBytes(path)).Frames.Count);
-            CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
+            CollectionAssert.AreEqual(new[] { "replay.bsr" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
         }
 
         [Test]
@@ -195,7 +195,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("at most 24 attachments"));
             }
 
-            var sink = new ReplayFileSink(Path.Combine(directory, "bugsplat-replay.bsr"));
+            var sink = new ReplayFileSink(Path.Combine(directory, "replay.bsr"));
 
             Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeReplaySink(sink, limit, otherAttachments));
         }
@@ -210,7 +210,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("at most 24 attachments"));
             }
 
-            var sink = new ReplayFileSink(Path.Combine(directory, "bugsplat-replay.bsr"));
+            var sink = new ReplayFileSink(Path.Combine(directory, "replay.bsr"));
 
             var limit = BugSplat.NativeAttachmentLimit(reporterOn);
 
@@ -232,8 +232,8 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [Test]
         public void AlternateRunPath_ShouldLeaveTheLastRunsFileAlone()
         {
-            var first = Path.Combine(directory, "BugSplatReplayA", "bugsplat-replay.bsr");
-            var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
+            var first = Path.Combine(directory, "BugSplatReplayA", "replay.bsr");
+            var second = Path.Combine(directory, "BugSplatReplayB", "replay.bsr");
 
             Assert.AreEqual(first, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
             Assert.AreEqual(second, ReplayCapture.ChooseAlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
@@ -252,8 +252,8 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [Test]
         public void AlternateRunPath_WithoutARecordOfTheLastRun_ShouldAvoidTheOnlyExistingFile()
         {
-            var first = Path.Combine(directory, "BugSplatReplayA", "bugsplat-replay.bsr");
-            var second = Path.Combine(directory, "BugSplatReplayB", "bugsplat-replay.bsr");
+            var first = Path.Combine(directory, "BugSplatReplayA", "replay.bsr");
+            var second = Path.Combine(directory, "BugSplatReplayB", "replay.bsr");
             Directory.CreateDirectory(Path.GetDirectoryName(first));
             File.WriteAllBytes(first, new byte[] { 1 });
 
@@ -347,7 +347,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Bsr1ReadResult replay = null;
             fakeExceptionClient.OnPost = options =>
             {
-                var files = options.AdditionalAttachments.Where(f => f.Name.StartsWith("bugsplat-replay")).ToArray();
+                var files = options.AdditionalAttachments.Where(f => f.Name.StartsWith("replay")).ToArray();
                 attached = files.Select(f => f.Name).ToArray();
                 replayFile = files[0];
                 replay = Bsr1Reader.Read(File.ReadAllBytes(files[0].FullName));
@@ -356,7 +356,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var callerOptions = new ReportPostOptions();
             yield return sut.Post(new Exception("BugSplat rocks!"), callerOptions);
 
-            CollectionAssert.AreEqual(new[] { "bugsplat-replay.bsr" }, attached);
+            CollectionAssert.AreEqual(new[] { "replay.bsr" }, attached);
             CollectionAssert.AreEqual(new[] { 1, 2 }, replay.Frames.Select(f => (int)f.Payload[2]).ToArray());
             Assert.AreEqual(1u, replay.Flags);
             replayFile.Refresh();

@@ -391,7 +391,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
                 return true;
             }));
 
-            Assert.AreEqual("bugsplat-replay.bsr", name);
+            Assert.AreEqual("replay.bsr", name);
             Assert.AreEqual((sut.Pointer, sut.Size), registered);
             Assert.Throws<InvalidOperationException>(() => sut.SetSink(new ReplayMemorySink((f, d, s) => false)));
         }

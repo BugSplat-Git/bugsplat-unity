@@ -20,7 +20,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
     internal static class Bsb1
     {
-        internal const string FileName = "bugsplat-breadcrumbs.bsb";
+        internal const string FileName = "breadcrumbs.bsb";
         internal const int HeaderSize = 128;
         internal const int LaneEntrySize = 32;
         internal const int SlotHeaderSize = 40;
