@@ -60,11 +60,7 @@ namespace BugSplatUnity.RuntimeTests
 
             Assert.IsNotNull(callbackResult);
             Assert.AreEqual(1, fakeFeedbackClient.Calls.Count);
-            var posted = fakeFeedbackClient.Calls[0].Options;
-            Assert.AreEqual("opt-description", posted.Description);
-            Assert.AreEqual("test@bugsplat.com", posted.Email);
-            Assert.AreEqual("tester", posted.User);
-            Assert.AreNotSame(options.AdditionalAttachments, posted.AdditionalAttachments);
+            Assert.AreEqual(options, fakeFeedbackClient.Calls[0].Options);
         }
 
         [UnityTest]

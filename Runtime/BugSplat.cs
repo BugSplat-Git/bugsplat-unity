@@ -322,40 +322,45 @@ namespace BugSplatUnity
         private string nativeReplaySinkPath;
 
         /// <summary>
-        /// The directory for the breadcrumbs file that native crash reporters read, for every client created after
-        /// it is set. Null, the default, means Application.persistentDataPath, or Application.temporaryCachePath
-        /// when there is no persistent data path; on Xbox the order is reversed. Nothing is written there unless a
-        /// native crash reporter is on.
+        /// Experimental. The directory for the breadcrumbs file that native crash reporters read, for every client
+        /// created after it is set. Null, the default, means Application.persistentDataPath, or
+        /// Application.temporaryCachePath when there is no persistent data path; on Xbox the order is reversed.
+        /// Nothing is written there unless breadcrumbs and a native crash reporter are on.
         /// </summary>
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
         /// <summary>
-        /// The start of the breadcrumbs buffer: one bugsplat-breadcrumbs.bsb blob holding the most recent breadcrumbs
-        /// and log messages, in native memory that never moves and is never freed while the process runs. A crash
-        /// handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format rejects an entry torn
-        /// by a write in progress. IntPtr.Zero when breadcrumbs are off.
+        /// Experimental. The start of the breadcrumbs buffer: one bugsplat-breadcrumbs.bsb blob holding the most
+        /// recent breadcrumbs and log messages, in native memory that never moves and is never freed while the
+        /// process runs. A crash handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format
+        /// rejects an entry torn by a write in progress. IntPtr.Zero when breadcrumbs are off, the default; see
+        /// CaptureBreadcrumbs on BugSplatOptions.
         /// </summary>
-        public IntPtr BreadcrumbsBuffer => BreadcrumbStore.Enabled ? BreadcrumbStore.EnsureBuffer()?.Pointer ?? IntPtr.Zero : IntPtr.Zero;
+        public IntPtr BreadcrumbsBuffer => BreadcrumbsEnabled ? BreadcrumbStore.EnsureBuffer()?.Pointer ?? IntPtr.Zero : IntPtr.Zero;
 
         /// <summary>
-        /// The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
+        /// Experimental. The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
         /// </summary>
-        public int BreadcrumbsBufferSize => BreadcrumbStore.Enabled ? BreadcrumbStore.EnsureBuffer()?.Size ?? 0 : 0;
+        public int BreadcrumbsBufferSize => BreadcrumbsEnabled ? BreadcrumbStore.EnsureBuffer()?.Size ?? 0 : 0;
 
         /// <summary>
-        /// The file native crash reports attach, kept in step with BreadcrumbsBuffer, or null when no native crash
-        /// reporter needs one.
+        /// Experimental. The file native crash reports attach, kept in step with BreadcrumbsBuffer, or null when no
+        /// native crash reporter needs one.
         /// </summary>
         public string BreadcrumbsFilePath => nativeBreadcrumbSinkPath;
 
         /// <summary>
-        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as bugsplat-breadcrumbs.bsb, or null
-        /// when breadcrumbs are off or none have been added. Safe to call from any thread.
+        /// Experimental. A consistent copy of BreadcrumbsBuffer, ready to attach to a report as
+        /// bugsplat-breadcrumbs.bsb, or null when breadcrumbs are off or none have been added. Safe to call from any
+        /// thread.
         /// </summary>
         public byte[] GetBreadcrumbsSnapshot()
         {
-            return BreadcrumbStore.Snapshot();
+            return BreadcrumbsEnabled ? BreadcrumbStore.Snapshot() : null;
         }
+
+        // The store is shared, so a client built without breadcrumbs must not read what another one captured.
+        private bool BreadcrumbsEnabled => breadcrumbSettings.Enabled && BreadcrumbStore.Enabled;
 
         internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
         private string nativeBreadcrumbSinkPath;
@@ -366,6 +371,9 @@ namespace BugSplatUnity
         internal IDotNetStandardFeedbackClient feedbackClient;
         private INativeCrashReportClient nativeCrashReportClient;
         private WebAssemblyCrashReporter webAssemblyCrashReporter;
+#if UNITY_WEBGL
+        internal WebGLExceptionClient webGLExceptionClient;
+#endif
         private bool nativeCrashReportingEnabled;
         private readonly List<string> nativeAttachmentPaths = new List<string>();
 
@@ -565,7 +573,7 @@ namespace BugSplatUnity
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #elif UNITY_WEBGL
             var webGLClientSettings = new WebGLClientSettingsRepository();
-            var webGLExceptionClient = new WebGLExceptionClient(database, application, version);
+            webGLExceptionClient = new WebGLExceptionClient(database, application, version);
             var webGLReporter = new WebGLReporter(webGLClientSettings, webGLExceptionClient);
             clientSettings = webGLClientSettings;
             exceptionReporter = webGLReporter;
@@ -1051,6 +1059,17 @@ namespace BugSplatUnity
         internal void UseBreadcrumbs(BreadcrumbSettings settings, IReplaySink nativeSink)
         {
             breadcrumbSettings = settings;
+            if (settings.Enabled)
+            {
+                feedbackBreadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+                if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
+                {
+                    dotNetStandardExceptionReporter.breadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+                }
+#if UNITY_WEBGL
+                webGLExceptionClient.BreadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+#endif
+            }
 
             // As in UseReplay: no sink without a native reporter to read it. On WebGL that reporter is the
             // WebAssembly crash reporter.
@@ -1228,7 +1247,7 @@ namespace BugSplatUnity
             return exceptionReporter.Post(exception, options, callback);
         }
 
-        internal Func<byte[]> feedbackBreadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+        internal Func<byte[]> feedbackBreadcrumbsSnapshot;
 
         /// <summary>
         /// Post user feedback to BugSplat

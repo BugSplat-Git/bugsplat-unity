@@ -6,7 +6,8 @@ using UnityEngine;
 
 namespace BugSplatUnity.Runtime.Breadcrumbs
 {
-    // Process-wide, so breadcrumbs added before BugSplat initializes are kept.
+    // Process-wide, so BugSplatBreadcrumbs.Add needs no client. Off, with no buffer, until a client created with
+    // CaptureBreadcrumbs turns it on.
     internal static class BreadcrumbStore
     {
         internal const int BreadcrumbLane = 0;
@@ -16,7 +17,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private static readonly object createGate = new object();
         private static volatile BreadcrumbBuffer buffer;
-        private static volatile bool enabled = true;
+        private static volatile bool enabled;
         private static volatile bool captureLogs = true;
         private static volatile bool captureReports = true;
         private static volatile int minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;
@@ -41,6 +42,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             captureLogs = logs;
             minimumLogLevel = (int)minimumLog;
             captureReports = reports;
+        }
+
+        public static void Disable()
+        {
+            enabled = false;
         }
 
         public static BreadcrumbBuffer EnsureBuffer()
@@ -229,7 +235,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             lock (createGate)
             {
                 buffer = null;
-                enabled = true;
+                enabled = false;
                 captureLogs = true;
                 captureReports = true;
                 minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;

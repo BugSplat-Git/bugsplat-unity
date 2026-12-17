@@ -136,9 +136,15 @@ Two things are worth knowing about the timing. The runtime raises this event onl
 
 ## Breadcrumbs
 
+> **Experimental:** the breadcrumbs API and file format may change in a later release. Breadcrumbs are off by default.
+
 Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `bugsplat-breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
 
-Breadcrumbs are on by default. Add your own from any thread, before or after BugSplat initializes:
+> **Privacy:** breadcrumbs can contain personal data. Unity log warnings and errors, from your code and from the packages you use, go with every report unless you turn off **Capture Log Messages**. `BugSplatBreadcrumbs.BeforeAdd`, shown below, can remove private text.
+
+Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached, and their memory isn't allocated. A `BugSplat` constructed in code doesn't capture or attach breadcrumbs.
+
+Add your own from any thread:
 
 ```cs
 BugSplatBreadcrumbs.Add("Opened inventory");
@@ -146,9 +152,9 @@ BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Inf
     new Dictionary<string, string> { { "sku", "gems_100" } });
 ```
 
-Each breadcrumb has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. A breadcrumb added before BugSplat initializes is kept. When the same breadcrumb is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
+Each breadcrumb has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. `BugSplatBreadcrumbs.Add` does nothing while breadcrumbs are off, which includes the time before BugSplat initializes, so the calls can stay in your code. When the same breadcrumb is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
 
-BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
+With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
 
 | Option | Breadcrumbs |
 | --- | --- |
@@ -160,7 +166,7 @@ BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOp
 | **Breadcrumbs For Reachability** | Network reachability changes |
 | **Breadcrumbs For Reports** | Each error report BugSplat sends |
 
-Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. Turn off **Capture Breadcrumbs** to stop all of it.
+Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. With **Capture Log Messages** off, your breadcrumbs and the automatic ones are still kept.
 
 To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread:
 

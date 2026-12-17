@@ -38,6 +38,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             options.Application = "application";
             options.Version = "version";
             options.CaptureUnobservedTaskExceptions = false;
+            options.CaptureBreadcrumbs = true;
+            BreadcrumbSettings.From(options).Apply();
             directory = Path.Combine(Path.GetTempPath(), "bugsplat-breadcrumb-tests", Guid.NewGuid().ToString("N"));
             originalSink = BugSplat.CreateNativeBreadcrumbSink;
             originalReplayCheck = BugSplat.IsReplaySupported;
@@ -60,16 +62,137 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         static Bsb1ReadResult Current() => Bsb1Reader.Read(BreadcrumbStore.Snapshot());
 
         [Test]
-        public void Options_ShouldTurnBreadcrumbsOnAndReplayOffByDefault()
+        public void Options_ShouldTurnBreadcrumbsAndReplayOffByDefault()
         {
-            Assert.True(options.CaptureBreadcrumbs);
-            Assert.True(options.CaptureLogMessages);
-            Assert.AreEqual(BugSplatBreadcrumbLevel.Warning, options.MinimumLogLevel);
-            Assert.AreEqual(500, options.SlowFrameThresholdMs);
-            Assert.True(options.BreadcrumbsForSceneChanges && options.BreadcrumbsForLifecycle && options.BreadcrumbsForLowMemory
-                && options.BreadcrumbsForScreenChanges && options.BreadcrumbsForSlowFrames && options.BreadcrumbsForReachability
-                && options.BreadcrumbsForReports);
-            Assert.False(options.CaptureReplay);
+            var defaults = ScriptableObject.CreateInstance<BugSplatOptions>();
+            try
+            {
+                Assert.False(defaults.CaptureBreadcrumbs);
+                Assert.False(defaults.CaptureReplay);
+
+                // These apply once breadcrumbs are on.
+                Assert.True(defaults.CaptureLogMessages);
+                Assert.AreEqual(BugSplatBreadcrumbLevel.Warning, defaults.MinimumLogLevel);
+                Assert.AreEqual(500, defaults.SlowFrameThresholdMs);
+                Assert.True(defaults.BreadcrumbsForSceneChanges && defaults.BreadcrumbsForLifecycle && defaults.BreadcrumbsForLowMemory
+                    && defaults.BreadcrumbsForScreenChanges && defaults.BreadcrumbsForSlowFrames && defaults.BreadcrumbsForReachability
+                    && defaults.BreadcrumbsForReports);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(defaults);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FromOptions_ByDefault_ShouldCaptureAndAttachNothing()
+        {
+            BreadcrumbStore.ResetForTests();
+            var defaults = ScriptableObject.CreateInstance<BugSplatOptions>();
+            defaults.Database = "database";
+            defaults.Application = "application";
+            defaults.Version = "version";
+            defaults.CaptureUnobservedTaskExceptions = false;
+            var nativeSinks = 0;
+            BugSplat.CreateNativeBreadcrumbSink = _ =>
+            {
+                nativeSinks++;
+                return BugSplat.CreateBreadcrumbFileSink(directory);
+            };
+            try
+            {
+                var sut = BugSplat.Initialize(defaults);
+
+                yield return ShouldCaptureAndAttachNothing(sut);
+
+                Assert.IsEmpty(Resources.FindObjectsOfTypeAll<BreadcrumbRecorder>(), "no log, scene or lifecycle callback is hooked");
+                Assert.AreEqual(0, nativeSinks);
+                Assert.False(Directory.Exists(directory));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(defaults);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BuiltInCode_ShouldCaptureAndAttachNothing()
+        {
+            BreadcrumbStore.ResetForTests();
+
+            yield return ShouldCaptureAndAttachNothing(new BugSplat("database", "application", "version", false, false));
+
+            Assert.IsEmpty(Resources.FindObjectsOfTypeAll<BreadcrumbRecorder>());
+        }
+
+        [UnityTest]
+        public IEnumerator BuiltInCode_AfterAClientWithBreadcrumbs_ShouldNotAttachThem()
+        {
+            var other = BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("From the other client");
+            var sut = new BugSplat("database", "application", "version", false, false);
+
+            yield return ShouldAttachNothing(sut);
+
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
+            Assert.AreEqual(IntPtr.Zero, sut.BreadcrumbsBuffer);
+            Assert.AreEqual(0, sut.BreadcrumbsBufferSize);
+            Assert.IsNotNull(other.GetBreadcrumbsSnapshot());
+        }
+
+        static IEnumerator ShouldCaptureAndAttachNothing(BugSplat sut)
+        {
+            var filtered = 0;
+            BugSplatBreadcrumbs.BeforeAdd = _ =>
+            {
+                filtered++;
+                return true;
+            };
+
+            Assert.DoesNotThrow(() => BugSplatBreadcrumbs.Add("Ignored"));
+            Assert.DoesNotThrow(() => BugSplatBreadcrumbs.Add("Ignored", "ui", BugSplatBreadcrumbLevel.Error, new Dictionary<string, string> { { "a", "b" } }));
+            Debug.LogWarning("Ignored log line");
+            yield return null;
+            yield return ShouldAttachNothing(sut);
+
+            Assert.AreEqual(0, filtered);
+            Assert.IsNull(BreadcrumbStore.Buffer, "no buffer is allocated");
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
+            Assert.AreEqual(IntPtr.Zero, sut.BreadcrumbsBuffer);
+            Assert.AreEqual(0, sut.BreadcrumbsBufferSize);
+            Assert.IsNull(sut.BreadcrumbsFilePath);
+        }
+
+        static IEnumerator ShouldAttachNothing(BugSplat sut)
+        {
+#if UNITY_WEBGL
+            var webClient = new FakeUnityWebClient(new FakeUnityWebRequest());
+            sut.webGLExceptionClient.UnityWebClient = webClient;
+            ((WebGLReporter)sut.exceptionReporter).reportUploadGuardService = new FakeTrueReportUploadGuardService();
+
+            yield return sut.Post(new Exception("boom"));
+
+            Assert.IsNull(webClient.File);
+#else
+            var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage(HttpStatusCode.OK));
+            sut.feedbackClient = fakeFeedbackClient;
+            IReportPostOptions feedback = null;
+            fakeFeedbackClient.OnPost = o => feedback = o;
+            var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
+            IReportPostOptions exception = null;
+            fakeExceptionClient.OnPost = o => exception = o;
+            var reporter = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
+            {
+                reportUploadGuardService = new FakeTrueReportUploadGuardService(),
+                breadcrumbsSnapshot = ((DotNetStandardExceptionReporter)sut.exceptionReporter).breadcrumbsSnapshot
+            };
+
+            yield return sut.PostFeedback("The map is wrong", "", new ReportPostOptions());
+            yield return reporter.Post(new Exception("boom"));
+
+            Assert.IsEmpty(feedback.AdditionalAttachments);
+            Assert.IsEmpty(exception.AdditionalAttachments);
+#endif
         }
 
         [Test]
@@ -85,14 +208,16 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void Add_BeforeInitialize_ShouldBeKept()
+        public void Add_BeforeInitialize_ShouldBeIgnored()
         {
+            BreadcrumbStore.ResetForTests();
             BugSplatBreadcrumbs.Add("Before BugSplat", "lifecycle");
+            Assert.IsNull(BreadcrumbStore.Buffer);
 
             var sut = BugSplat.CreateFromOptions(options);
             BugSplatBreadcrumbs.Add("After BugSplat", "lifecycle");
 
-            CollectionAssert.AreEqual(new[] { "Before BugSplat", "After BugSplat" },
+            CollectionAssert.AreEqual(new[] { "After BugSplat" },
                 Bsb1Reader.Read(sut.GetBreadcrumbsSnapshot()).Entries.Select(e => e.Message).ToArray());
         }
 
@@ -336,7 +461,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
             var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
             {
-                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+                reportUploadGuardService = new FakeTrueReportUploadGuardService(),
+                breadcrumbsSnapshot = BreadcrumbStore.Snapshot
             };
 
             string[] attached = null;
@@ -369,7 +495,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
             var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
             {
-                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+                reportUploadGuardService = new FakeTrueReportUploadGuardService(),
+                breadcrumbsSnapshot = BreadcrumbStore.Snapshot
             };
 
             yield return sut.LogMessageReceived("NullReferenceException: Object reference not set", "at Foo()", LogType.Exception);
@@ -388,7 +515,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
             var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
             {
-                reportUploadGuardService = new FakeTrueReportUploadGuardService()
+                reportUploadGuardService = new FakeTrueReportUploadGuardService(),
+                breadcrumbsSnapshot = BreadcrumbStore.Snapshot
             };
             Bsb1ReadResult breadcrumbs = null;
             fakeExceptionClient.OnPost = postOptions =>
@@ -404,7 +532,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         {
             BugSplatBreadcrumbs.Add("Opened settings", "ui");
             var fakeFeedbackClient = new FakeDotNetFeedbackClient(new HttpResponseMessage(HttpStatusCode.OK));
-            var sut = new BugSplat("database", "application", "version", false, false) { feedbackClient = fakeFeedbackClient };
+            var sut = BugSplat.CreateFromOptions(options);
+            sut.feedbackClient = fakeFeedbackClient;
             var postOptions = new ReportPostOptions { User = "fred" };
             postOptions.AdditionalAttributes["level"] = "3";
             string[] attached = null;
@@ -437,7 +566,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         {
             BugSplatBreadcrumbs.Add("Opened map", "ui");
             var webClient = new FakeUnityWebClient(new FakeUnityWebRequest());
-            var client = new WebGLExceptionClient("database", "application", "version") { UnityWebClient = webClient };
+            var client = new WebGLExceptionClient("database", "application", "version") { UnityWebClient = webClient, BreadcrumbsSnapshot = BreadcrumbStore.Snapshot };
             var sut = new WebGLReporter(new WebGLClientSettingsRepository(), client)
             {
                 reportUploadGuardService = new FakeTrueReportUploadGuardService()
@@ -453,7 +582,6 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void CreateFromOptions_WithAFileReadingNativeReporter_ShouldReplaceThePreviousRunsFile()
         {
-            BugSplatBreadcrumbs.Add("Before BugSplat");
             BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(directory);
             var path = Path.Combine(directory, Bsb1.FileName);
             Directory.CreateDirectory(directory);
@@ -464,7 +592,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             Assert.AreEqual(Path.GetFullPath(path), sut.BreadcrumbsFilePath);
             var onDisk = Bsb1Reader.Read(ReadShared(path));
-            CollectionAssert.AreEqual(new[] { "Before BugSplat", "After BugSplat" }, onDisk.Entries.Select(e => e.Message).ToArray());
+            CollectionAssert.AreEqual(new[] { "After BugSplat" }, onDisk.Entries.Select(e => e.Message).ToArray());
             Assert.AreEqual(sut.BreadcrumbsBufferSize, ReadShared(path).Length);
         }
 

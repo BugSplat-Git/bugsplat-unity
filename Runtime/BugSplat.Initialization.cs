@@ -1,4 +1,5 @@
 using System;
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Manager;
 using UnityEngine;
@@ -121,6 +122,7 @@ namespace BugSplatUnity
         {
             runtime = null;
             Instance = null;
+            BreadcrumbStore.Disable();
         }
 
         // BeforeSceneLoad is earlier than any Awake, which is what the native reporters need: on

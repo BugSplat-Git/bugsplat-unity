@@ -22,7 +22,7 @@ namespace BugSplatUnity.Runtime.Client
 
         public IUnityWebClient UnityWebClient { get; set; } = new UnityWebClient();
 
-        internal Func<byte[]> BreadcrumbsSnapshot { get; set; } = BreadcrumbStore.Snapshot;
+        internal Func<byte[]> BreadcrumbsSnapshot { get; set; }
 
         public WebGLExceptionClient(string database, string application, string version)
         {

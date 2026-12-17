@@ -26,7 +26,7 @@ namespace BugSplatUnity.Runtime.Reporter
 
         internal Func<byte[]> replaySnapshot;
 
-        internal Func<byte[]> breadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+        internal Func<byte[]> breadcrumbsSnapshot;
 
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,

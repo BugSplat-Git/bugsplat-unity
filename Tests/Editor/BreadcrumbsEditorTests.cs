@@ -1,5 +1,6 @@
 using System.IO;
 using BugSplatUnity.Runtime.Breadcrumbs;
+using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Util;
 using NUnit.Framework;
 using UnityEngine;
@@ -24,9 +25,38 @@ namespace BugSplatUnity.EditorTests
 		}
 
 		[Test]
+		public void Breadcrumbs_ShouldBeOffByDefaultOnBothWaysOfCreatingAClient()
+		{
+			BreadcrumbStore.ResetForTests();
+			var options = ScriptableObject.CreateInstance<BugSplatOptions>();
+			options.Database = "database";
+			options.Application = "application";
+			options.Version = "version";
+			try
+			{
+				Assert.False(options.CaptureBreadcrumbs);
+				foreach (var client in new[] { BugSplat.CreateFromOptions(options), new BugSplat("database", "application", "version", false, false) })
+				{
+					BugSplatBreadcrumbs.Add("Ignored");
+
+					Assert.IsNull(client.GetBreadcrumbsSnapshot());
+					Assert.AreEqual(System.IntPtr.Zero, client.BreadcrumbsBuffer);
+					Assert.IsNull(client.BreadcrumbsFilePath);
+					Assert.IsNull(BreadcrumbStore.Buffer);
+				}
+			}
+			finally
+			{
+				Object.DestroyImmediate(options);
+				BreadcrumbStore.ResetForTests();
+			}
+		}
+
+		[Test]
 		public void Add_InEditMode_ShouldBeKeptWithTheSdkInTheHeader()
 		{
 			BreadcrumbStore.ResetForTests();
+			new BreadcrumbSettings { Enabled = true }.Apply();
 			try
 			{
 				BugSplatBreadcrumbs.Add("Edit mode", "default", BugSplatBreadcrumbLevel.Debug);

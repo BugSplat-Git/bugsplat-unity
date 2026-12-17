@@ -98,9 +98,9 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
 		public int ReplayMaxSize = 640;
 
-		[Header("Breadcrumbs")]
-		[Tooltip("Keep the most recent breadcrumbs and Unity log warnings and errors in memory and attach them to crash, hang, error and feedback reports. On by default. Add your own with BugSplatBreadcrumbs.Add. Independent of replay.")]
-		public bool CaptureBreadcrumbs = true;
+		[Header("Breadcrumbs (Experimental)")]
+		[Tooltip("Experimental: the API and file format may change. Keep the most recent breadcrumbs and Unity log warnings and errors in memory and attach them to crash, hang, error and feedback reports. Off by default; while it is off, nothing is kept and BugSplatBreadcrumbs.Add does nothing. Breadcrumbs, and log messages above all, can contain personal data; remove it with BugSplatBreadcrumbs.BeforeAdd. Add your own with BugSplatBreadcrumbs.Add. Independent of replay.")]
+		public bool CaptureBreadcrumbs;
 
 		[Tooltip("Add a breadcrumb when a scene is loaded or unloaded and when the active scene changes.")]
 		public bool BreadcrumbsForSceneChanges = true;
@@ -126,7 +126,7 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it.")]
 		public bool BreadcrumbsForReports = true;
 
-		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count.")]
+		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the breadcrumbs. Only applies when Capture Breadcrumbs is on.")]
 		public bool CaptureLogMessages = true;
 
 		[Tooltip("The least important log messages kept. Defaults to Warning, so Debug.LogWarning, Debug.LogError, Debug.LogException and failed asserts are kept and Debug.Log is not.")]

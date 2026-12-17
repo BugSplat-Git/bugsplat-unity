@@ -33,10 +33,13 @@ namespace BugSplatUnity
     }
 
     /// <summary>
-    /// Breadcrumbs are short markers of what happened before a crash or error ("Level loaded", "Purchase
-    /// started"). BugSplat keeps the most recent ones in memory, with the warnings and errors from Unity's log
-    /// kept apart so log spam can never push them out, and attaches them to reports as bugsplat-breadcrumbs.bsb.
-    /// Every call is safe from any thread, works before BugSplat initializes, and works with replay off.
+    /// Experimental: the breadcrumbs API and file format may change. Breadcrumbs are short markers of what happened
+    /// before a crash or error ("Level loaded", "Purchase started"). BugSplat keeps the most recent ones in memory,
+    /// with the warnings and errors from Unity's log kept apart so log spam can never push them out, and attaches
+    /// them to reports as bugsplat-breadcrumbs.bsb.
+    /// Breadcrumbs are off by default: turn them on with CaptureBreadcrumbs on BugSplatOptions. Every call is safe
+    /// from any thread, works with replay off, and does nothing while breadcrumbs are off, which includes the time
+    /// before BugSplat initializes.
     /// </summary>
     public static class BugSplatBreadcrumbs
     {
@@ -55,7 +58,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// Add an Info breadcrumb in the default category.
+        /// Add an Info breadcrumb in the default category. Does nothing while breadcrumbs are off.
         /// </summary>
         public static void Add(string message)
         {
@@ -65,7 +68,8 @@ namespace BugSplatUnity
         /// <summary>
         /// Add a breadcrumb. Use a short, stable message; a breadcrumb that repeats the previous one exactly is
         /// counted on that entry instead of taking a new one. Category is a short tag such as "navigation", "ui"
-        /// or "network". Data holds a few extra values, stored as a JSON object of strings.
+        /// or "network". Data holds a few extra values, stored as a JSON object of strings. Does nothing while
+        /// breadcrumbs are off.
         /// </summary>
         public static void Add(string message, string category, BugSplatBreadcrumbLevel level = BugSplatBreadcrumbLevel.Info,
             IReadOnlyDictionary<string, string> data = null)
