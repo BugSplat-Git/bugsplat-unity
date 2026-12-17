@@ -921,7 +921,40 @@ namespace BugSplatUnity
                 bugSplat.UseReplay(replay, nativeReplaySink);
             }
 
+#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_GAMECORE || UNITY_IOS) && !UNITY_EDITOR
+            if (!breadcrumbSettings.Enabled)
+            {
+                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName);
+            }
+
+            if (replay == null)
+            {
+                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName);
+            }
+#endif
+
             return bugSplat;
+        }
+
+        // For a run with breadcrumbs or replay off, once the native reporter has started. macOS and iOS read a crashed
+        // run's attachments at the next launch, from the paths that launch registers, so a file left by an earlier run
+        // would go with this run's crash if the feature is on again by then. Not for Android: its runs alternate files
+        // and the reporter may still be reading the last run's.
+        internal static void DeleteLeftoverFile(string directoryOverride, string fileName)
+        {
+            try
+            {
+                var root = ReplayCapture.FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
+                var path = root != null ? Path.Combine(root, fileName) : null;
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not delete {fileName} from an earlier run: {ex.Message}");
+            }
         }
 
         internal delegate bool ReplaySupportCheck(out string reason);

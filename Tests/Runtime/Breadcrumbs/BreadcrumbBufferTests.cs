@@ -442,6 +442,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         public void StoreWithNoFilter_ShouldNotAllocateForBreadcrumbsOrLogLines()
         {
             BreadcrumbStore.ResetForTests();
+            new BreadcrumbSettings { Enabled = true }.Apply();
             try
             {
                 TestDelegate add = () =>
@@ -454,6 +455,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 add();
 
                 Assert.That(add, Is.Not.AllocatingGCMemory());
+                Assert.AreEqual(8, Bsb1Reader.Read(BreadcrumbStore.Snapshot()).Entries.Sum(e => e.Repeat));
             }
             finally
             {

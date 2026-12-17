@@ -641,6 +641,19 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void DeleteLeftoverFile_ShouldDeleteOnlyThatFileAndAcceptAMissingOne()
+        {
+            Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFile(directory, Bsb1.FileName));
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, Bsb1.FileName), "an earlier run");
+            File.WriteAllText(Path.Combine(directory, "save.dat"), "mine");
+
+            BugSplat.DeleteLeftoverFile(directory, Bsb1.FileName);
+
+            CollectionAssert.AreEqual(new[] { "save.dat" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
+        }
+
+        [Test]
         public void CreateBreadcrumbFileSink_ShouldUseTheDirectoryOverride()
         {
             BugSplat.BreadcrumbsDirectoryOverride = directory;
