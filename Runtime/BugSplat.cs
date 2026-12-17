@@ -835,6 +835,14 @@ namespace BugSplatUnity
                     Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {ex.Message}");
                 }
             }
+
+            // Only the initialized client records frames. Another client must not truncate the file it is writing, so
+            // that client's replay stays in memory.
+            if (nativeReplaySink?.AttachmentPath != null && nativeAttachmentPathComparer.Equals(nativeReplaySink.AttachmentPath, Instance?.nativeReplaySinkPath))
+            {
+                nativeReplaySink = null;
+            }
+
             if (nativeReplaySink?.AttachmentPath != null)
             {
                 nativeAttachments.Add(nativeReplaySink.AttachmentPath);
@@ -947,14 +955,11 @@ namespace BugSplatUnity
                 DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, nativeAttachments);
             }
 
-            if (!replayFileInUse)
+            if (Instance?.nativeReplaySinkPath == null)
             {
                 DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName, nativeAttachments);
             }
         }
-
-        // Whether a client in this process is writing the replay file.
-        internal static bool replayFileInUse;
 
         private static void DeleteLeftoverFile(string directoryOverride, string fileName, IReadOnlyCollection<string> nativeAttachments)
         {
@@ -1178,8 +1183,6 @@ namespace BugSplatUnity
                 nativeReplaySinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
             }
-
-            replayFileInUse |= nativeReplaySinkPath != null;
         }
 
         // For Shutdown: no more frames reach the native replay file, and native reports stop attaching it, so a
@@ -1191,7 +1194,6 @@ namespace BugSplatUnity
             {
                 DetachNativeLogFile(nativeReplaySinkPath);
                 nativeReplaySinkPath = null;
-                replayFileInUse = false;
             }
         }
 

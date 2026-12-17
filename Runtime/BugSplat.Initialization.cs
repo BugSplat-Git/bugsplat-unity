@@ -128,7 +128,6 @@ namespace BugSplatUnity
             runtime = null;
             Instance = null;
             BreadcrumbStore.Disable();
-            replayFileInUse = false;
         }
 
         // BeforeSceneLoad is earlier than any Awake, which is what the native reporters need: on

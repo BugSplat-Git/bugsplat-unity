@@ -31,6 +31,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [SetUp]
         public void SetUp()
         {
+            BugSplat.Shutdown();
             options = ScriptableObject.CreateInstance<BugSplatOptions>();
             options.Database = "database";
             options.Application = "application";
@@ -45,6 +46,7 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [TearDown]
         public void TearDown()
         {
+            BugSplat.Shutdown();
             BugSplat.IsReplaySupported = originalCheck;
             BugSplat.CreateNativeReplaySink = originalSink;
             BugSplat.ReplayDirectoryOverride = null;
@@ -277,18 +279,37 @@ namespace BugSplatUnity.RuntimeTests.Replay
         [Test]
         public void DeleteLeftoverFiles_ShouldKeepTheReplayFileUntilTheClientWritingItStops()
         {
-            BugSplat.replayFileInUse = false;
             BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
             options.CaptureReplay = true;
-            var sut = BugSplat.CreateFromOptions(options);
-            var path = sut.ReplayFilePath;
+            var path = BugSplat.Initialize(options).ReplayFilePath;
 
             BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
             Assert.True(File.Exists(path), "in use");
 
-            sut.StopNativeReplay();
+            BugSplat.Shutdown();
             BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
             Assert.False(File.Exists(path), "left over");
+        }
+
+        [Test]
+        public void CreateFromOptions_WhileTheInitializedClientWritesTheReplayFile_ShouldLeaveItAlone()
+        {
+            BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
+            options.CaptureReplay = true;
+            options.ReplayFrameCount = 3;
+            options.ReplaySlotCapacityKB = 8;
+            var initialized = BugSplat.Initialize(options);
+            initialized.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 1 }, 4, 2, SessionClock.NowUs());
+
+            options.ReplaySlotCapacityKB = 16;
+            var other = BugSplat.CreateFromOptions(options);
+            initialized.replay.Ring.Write(new byte[] { 0xFF, 0xD8, 2 }, 4, 2, SessionClock.NowUs());
+
+            Assert.IsNull(other.ReplayFilePath);
+            Assert.True(other.ReplayEnabled, "its replay stays in memory");
+            var onDisk = File.ReadAllBytes(initialized.ReplayFilePath);
+            Assert.AreEqual(initialized.ReplayBufferSize, onDisk.Length);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, Bsr1Reader.Read(onDisk).Frames.Select(f => (int)f.Payload[2]).ToArray());
         }
 
         [Test]

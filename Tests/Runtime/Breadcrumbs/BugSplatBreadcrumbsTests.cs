@@ -689,7 +689,6 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BugSplat.ReplayDirectoryOverride = directory;
             BreadcrumbStore.ResetForTests();
             new BreadcrumbSettings { Enabled = storeOn }.Apply();
-            BugSplat.replayFileInUse = false;
             var nativeAttachments = new[] { Path.GetFullPath(Path.Combine(directory, attached)) };
             try
             {
