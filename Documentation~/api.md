@@ -66,7 +66,7 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | BreadcrumbsForSlowFrames | Add a breadcrumb for a frame longer than `SlowFrameThresholdMs`, at most one every 5 seconds. `true` by default |
 | SlowFrameThresholdMs | How long a frame takes before it counts as slow. `500` by default, minimum `50` |
 | BreadcrumbsForReachability | Add a breadcrumb when network reachability changes. `true` by default |
-| BreadcrumbsForReports | Add a breadcrumb for each error report BugSplat sends. `true` by default |
+| BreadcrumbsForReports | Add a breadcrumb for each C# exception report BugSplat sends, with the exception's type, and its message if your code sent it with `Post`. `true` by default |
 | CaptureLogMessages | Keep Unity log messages at or above `MinimumLogLevel` with the breadcrumbs. `true` by default. They can contain personal data: turn this off to leave them out, or remove private text with `BugSplatBreadcrumbs.BeforeAdd` |
 | MinimumLogLevel | The lowest level of Unity log message kept. `Warning` by default |
 | CaptureReplay | Experimental. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. They show everything on the screen, including personal data. `false` by default. See [Replay](usage.md#replay) |

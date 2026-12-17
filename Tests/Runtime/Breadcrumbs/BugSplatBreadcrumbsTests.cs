@@ -552,8 +552,10 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [UnityTest]
-        public IEnumerator LogMessageReceived_ShouldAddTheReportBreadcrumbFromTheLogMessage()
+        public IEnumerator LogMessageReceived_ShouldAddTheReportBreadcrumbWithoutTheLogText(
+            [Values("NullReferenceException: the password is fred", "the password is fred", "the password: fred")] string logMessage)
         {
+            BugSplatBreadcrumbs.BeforeAdd = entry => !entry.IsLogLine;
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
             var sut = new DotNetStandardExceptionReporter(new WebGLClientSettingsRepository(), fakeExceptionClient)
             {
@@ -561,11 +563,11 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 breadcrumbsSnapshot = BreadcrumbStore.Snapshot
             };
 
-            yield return sut.LogMessageReceived("NullReferenceException: Object reference not set", "at Foo()", LogType.Exception);
+            yield return sut.LogMessageReceived(logMessage, "at Foo()", LogType.Exception);
 
             var last = Current().Breadcrumbs.Last();
-            Assert.AreEqual("Exception reported: NullReferenceException", last.Message);
-            Assert.AreEqual("{\"message\":\"Object reference not set\"}", last.Data);
+            Assert.AreEqual(logMessage.StartsWith("Null") ? "Exception reported: NullReferenceException" : "Exception reported: Error", last.Message);
+            Assert.That(last.Data, Is.Null.Or.Empty);
         }
 
         [UnityTest]

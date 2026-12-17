@@ -164,7 +164,7 @@ With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each h
 | **Breadcrumbs For Screen Changes** | Resolution, full screen mode and orientation changes |
 | **Breadcrumbs For Slow Frames** | A frame longer than **Slow Frame Threshold Ms** (500 by default), at most one every 5 seconds |
 | **Breadcrumbs For Reachability** | Network reachability changes |
-| **Breadcrumbs For Reports** | Each error report BugSplat sends |
+| **Breadcrumbs For Reports** | Each C# exception report BugSplat sends: the exception's type, and its message too if your code sent it with `Post` |
 
 Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. With **Capture Log Messages** off, your breadcrumbs and the automatic ones are still kept.
 

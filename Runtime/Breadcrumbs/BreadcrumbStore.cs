@@ -157,7 +157,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             AddBreadcrumb($"Exception reported: {exceptionType}", ErrorCategory, BugSplatBreadcrumbLevel.Error, data);
         }
 
-        // A Unity log message for an exception reads "Type: message".
+        // A Unity log message for an exception reads "Type: message". Only the type is kept: the rest is log text, which
+        // CaptureLogMessages and a BeforeAdd that checks IsLogLine must be able to leave out.
         public static void AddReport(string logMessage)
         {
             // Checked here too, so that nothing is parsed or allocated while either is off.
@@ -169,13 +170,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             var text = logMessage ?? string.Empty;
             var colon = text.IndexOf(": ", StringComparison.Ordinal);
             var type = colon > 0 ? text.Substring(0, colon) : string.Empty;
-            if (type.Length == 0 || type.IndexOf(' ') >= 0)
-            {
-                AddReport("Error", text);
-                return;
-            }
-
-            AddReport(type, text.Substring(colon + 2));
+            AddReport(type.Length == 0 || type.IndexOf(' ') >= 0 ? "Error" : type, null);
         }
 
         public static byte[] Snapshot()

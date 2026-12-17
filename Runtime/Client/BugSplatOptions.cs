@@ -123,7 +123,7 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Add a breadcrumb when internet reachability changes.")]
 		public bool BreadcrumbsForReachability = true;
 
-		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it.")]
+		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it. It has the exception's type, and its message too if your code sent it with Post.")]
 		public bool BreadcrumbsForReports = true;
 
 		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the breadcrumbs. Only applies when Capture Breadcrumbs is on.")]
