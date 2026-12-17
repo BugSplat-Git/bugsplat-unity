@@ -571,7 +571,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Bsb1ReadResult breadcrumbs = null;
             fakeExceptionClient.OnPost = postOptions =>
             {
-                attached = postOptions.AdditionalAttachments.Select(f => f.Name).Where(n => n.StartsWith("bugsplat-")).ToArray();
+                attached = postOptions.AdditionalAttachments.Select(f => f.Name).Where(n => n == Bsb1.FileName || n == Bsr1.FileName).ToArray();
                 breadcrumbsFile = postOptions.AdditionalAttachments.Single(f => f.Name == Bsb1.FileName);
                 breadcrumbs = Bsb1Reader.Read(File.ReadAllBytes(breadcrumbsFile.FullName));
             };
