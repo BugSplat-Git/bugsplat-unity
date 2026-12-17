@@ -88,6 +88,8 @@ namespace BugSplatUnity
             }
 
             var bugSplat = CreateFromOptions(options);
+            // On or off: a client created earlier may have configured the shared store, and this one decides from now on.
+            bugSplat.breadcrumbSettings.Apply();
             runtime = BugSplatRuntime.Create(bugSplat, hostSettings);
             Instance = bugSplat;
             return bugSplat;
@@ -107,11 +109,7 @@ namespace BugSplatUnity
                 runtime.Detach();
                 runtime.BugSplat?.StopNativeReplay();
                 runtime.BugSplat?.StopNativeBreadcrumbs();
-                if (runtime.BugSplat != null && runtime.BugSplat.breadcrumbSettings.Enabled)
-                {
-                    BreadcrumbStore.Disable();
-                }
-
+                BreadcrumbStore.Disable();
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }
 

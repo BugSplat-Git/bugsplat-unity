@@ -809,6 +809,13 @@ namespace BugSplatUnity
             // picks up the file the crashed run left behind. Breadcrumbs come before replay, so on
             // Windows the larger replay file is the one left out if the attachment list is full.
             var breadcrumbSettings = BreadcrumbSettings.From(options);
+            if (breadcrumbSettings.Enabled && Instance != null && !Instance.breadcrumbSettings.Enabled)
+            {
+                // Breadcrumbs are shared by every client, and the initialized one decides what is captured.
+                breadcrumbSettings.Enabled = false;
+                Debug.LogWarning("BugSplat warning: breadcrumbs stay off for this client, because the client from BugSplat.Initialize has them off.");
+            }
+
             IReplaySink nativeBreadcrumbSink = null;
             if (breadcrumbSettings.Enabled)
             {
@@ -940,9 +947,9 @@ namespace BugSplatUnity
             }
 
             // Not before the constructor, which can throw: capture must not start for a client that was never created.
-            // The store is shared, so a client with breadcrumbs off leaves another client's capture alone, and while the
-            // initialized client has them on, its choice of what to capture holds.
-            if (breadcrumbSettings.Enabled && Instance?.breadcrumbSettings.Enabled != true)
+            // The store is shared: once there is an initialized client its settings hold, and before that a client with
+            // breadcrumbs off leaves another client's capture alone.
+            if (breadcrumbSettings.Enabled && Instance == null)
             {
                 breadcrumbSettings.Apply();
             }

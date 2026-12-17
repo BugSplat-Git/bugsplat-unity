@@ -177,6 +177,39 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void CreateFromOptions_WhileTheInitializedClientHasBreadcrumbsOff_ShouldLeaveThemOff()
+        {
+            BreadcrumbStore.ResetForTests();
+            BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(directory);
+            options.CaptureBreadcrumbs = false;
+            BugSplat.Initialize(options);
+
+            options.CaptureBreadcrumbs = true;
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("breadcrumbs stay off for this client"));
+            var other = BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("Ignored");
+
+            Assert.IsNull(other.GetBreadcrumbsSnapshot());
+            Assert.IsNull(other.BreadcrumbsFilePath);
+            Assert.IsNull(BreadcrumbStore.Buffer);
+            Assert.False(Directory.Exists(directory));
+        }
+
+        [Test]
+        public void Initialize_WithBreadcrumbsOff_ShouldStopAnEarlierClientsCapture()
+        {
+            var earlier = BugSplat.CreateFromOptions(options);
+            BugSplatBreadcrumbs.Add("Before");
+            options.CaptureBreadcrumbs = false;
+            BugSplat.Initialize(options);
+
+            BugSplatBreadcrumbs.Add("After");
+
+            Assert.IsNull(earlier.GetBreadcrumbsSnapshot());
+            CollectionAssert.AreEqual(new[] { "Before" }, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray());
+        }
+
+        [Test]
         public void Shutdown_ShouldStopCapture()
         {
             BugSplat.Initialize(options);
