@@ -717,8 +717,14 @@ namespace BugSplatUnity
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #endif
 
-#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_GAMECORE || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
             DeleteLeftoverFiles(seededNativeAttachments);
+#elif (UNITY_STANDALONE_OSX || UNITY_IOS) && !UNITY_EDITOR
+            // Only once the reporter has started: until then the files may belong to a crash it hasn't read yet.
+            if (nativeCrashReportingEnabled)
+            {
+                DeleteLeftoverFiles(seededNativeAttachments);
+            }
 #endif
         }
 
@@ -943,7 +949,7 @@ namespace BugSplatUnity
             return bugSplat;
         }
 
-        // Deletes the breadcrumbs and replay files this client won't write, once the native reporter has started.
+        // Deletes the breadcrumbs and replay files this client won't write.
         // macOS and iOS read a crashed run's attachments at the next launch, from the paths that launch registers, so a
         // file left by an earlier run would go with this run's crash if the feature is on again by then. Not for
         // Android: its runs alternate files and the reporter may still be reading the last run's. A file this client
