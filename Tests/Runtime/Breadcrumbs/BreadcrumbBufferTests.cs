@@ -392,16 +392,23 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var path = Path.Combine(directory, Bsb1.FileName);
             var sink = new BreadcrumbFileSink(path) { ForceWriteBehind = true };
 
-            sink.Open(sut.Size);
-            sut.SetSink(sink);
-            for (var i = 0; i < 20; i++)
+            try
             {
-                sut.Add(0, Info, "default", $"Entry {i}", null, true);
-            }
+                sink.Open(sut.Size);
+                sut.SetSink(sink);
+                for (var i = 0; i < 20; i++)
+                {
+                    sut.Add(0, Info, "default", $"Entry {i}", null, true);
+                }
 
-            Assert.False(sink.Mapped);
-            Assert.True(sink.WaitForWriteBehind(5000));
-            CollectionAssert.AreEqual(sut.Snapshot(), ReadShared(path));
+                Assert.False(sink.Mapped);
+                Assert.True(sink.WaitForWriteBehind(5000));
+                CollectionAssert.AreEqual(sut.Snapshot(), ReadShared(path));
+            }
+            finally
+            {
+                sink.Close();
+            }
         }
 
         [Test]
@@ -456,6 +463,24 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
                 Assert.That(add, Is.Not.AllocatingGCMemory());
                 Assert.AreEqual(8, Bsb1Reader.Read(BreadcrumbStore.Snapshot()).Entries.Sum(e => e.Repeat));
+            }
+            finally
+            {
+                BreadcrumbStore.ResetForTests();
+            }
+        }
+
+        [Test]
+        public void AddReport_WhileBreadcrumbsOrReportsAreOff_ShouldNotAllocate([Values] bool breadcrumbs)
+        {
+            BreadcrumbStore.ResetForTests();
+            new BreadcrumbSettings { Enabled = breadcrumbs, Reports = false }.Apply();
+            try
+            {
+                TestDelegate add = () => BreadcrumbStore.AddReport("InvalidOperationException: the message");
+                add();
+
+                Assert.That(add, Is.Not.AllocatingGCMemory());
             }
             finally
             {

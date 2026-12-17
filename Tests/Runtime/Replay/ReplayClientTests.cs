@@ -275,6 +275,23 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void DeleteLeftoverFiles_ShouldKeepTheReplayFileUntilTheClientWritingItStops()
+        {
+            BugSplat.replayFileInUse = false;
+            BugSplat.CreateNativeReplaySink = _ => ReplayCapture.CreateFileSink(directory);
+            options.CaptureReplay = true;
+            var sut = BugSplat.CreateFromOptions(options);
+            var path = sut.ReplayFilePath;
+
+            BugSplat.DeleteLeftoverFiles(true, false);
+            Assert.True(File.Exists(path), "in use");
+
+            sut.StopNativeReplay();
+            BugSplat.DeleteLeftoverFiles(true, false);
+            Assert.False(File.Exists(path), "left over");
+        }
+
+        [Test]
         public void PauseAndResume_ShouldToggleReplayPaused()
         {
             options.CaptureReplay = true;

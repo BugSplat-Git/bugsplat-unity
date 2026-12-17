@@ -107,6 +107,11 @@ namespace BugSplatUnity
                 runtime.Detach();
                 runtime.BugSplat?.StopNativeReplay();
                 runtime.BugSplat?.StopNativeBreadcrumbs();
+                if (runtime.BugSplat != null && runtime.BugSplat.breadcrumbSettings.Enabled)
+                {
+                    BreadcrumbStore.Disable();
+                }
+
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }
 
@@ -123,6 +128,7 @@ namespace BugSplatUnity
             runtime = null;
             Instance = null;
             BreadcrumbStore.Disable();
+            replayFileInUse = false;
         }
 
         // BeforeSceneLoad is earlier than any Awake, which is what the native reporters need: on

@@ -914,7 +914,12 @@ namespace BugSplatUnity
             }
 
             // Not before the constructor, which can throw: capture must not start for a client that was never created.
-            breadcrumbSettings.Apply();
+            // The store is shared, so a client with breadcrumbs off leaves another client's capture alone.
+            if (breadcrumbSettings.Enabled)
+            {
+                breadcrumbSettings.Apply();
+            }
+
             bugSplat.UseBreadcrumbs(breadcrumbSettings, nativeBreadcrumbSink);
 
             if (replay != null)
@@ -923,15 +928,7 @@ namespace BugSplatUnity
             }
 
 #if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_GAMECORE || UNITY_IOS) && !UNITY_EDITOR
-            if (!breadcrumbSettings.Enabled)
-            {
-                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName);
-            }
-
-            if (replay == null)
-            {
-                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName);
-            }
+            DeleteLeftoverFiles(breadcrumbSettings.Enabled, replay != null);
 #endif
 
             return bugSplat;
@@ -940,8 +937,24 @@ namespace BugSplatUnity
         // For a run with breadcrumbs or replay off, once the native reporter has started. macOS and iOS read a crashed
         // run's attachments at the next launch, from the paths that launch registers, so a file left by an earlier run
         // would go with this run's crash if the feature is on again by then. Not for Android: its runs alternate files
-        // and the reporter may still be reading the last run's.
-        internal static void DeleteLeftoverFile(string directoryOverride, string fileName)
+        // and the reporter may still be reading the last run's. A file another client in this process is writing stays.
+        internal static void DeleteLeftoverFiles(bool breadcrumbs, bool replay)
+        {
+            if (!breadcrumbs && !BreadcrumbStore.Enabled)
+            {
+                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName);
+            }
+
+            if (!replay && !replayFileInUse)
+            {
+                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName);
+            }
+        }
+
+        // Whether a client in this process is writing the replay file.
+        internal static bool replayFileInUse;
+
+        private static void DeleteLeftoverFile(string directoryOverride, string fileName)
         {
             try
             {
@@ -1163,6 +1176,8 @@ namespace BugSplatUnity
                 nativeReplaySinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
             }
+
+            replayFileInUse |= nativeReplaySinkPath != null;
         }
 
         // For Shutdown: no more frames reach the native replay file, and native reports stop attaching it, so a
@@ -1174,6 +1189,7 @@ namespace BugSplatUnity
             {
                 DetachNativeLogFile(nativeReplaySinkPath);
                 nativeReplaySinkPath = null;
+                replayFileInUse = false;
             }
         }
 

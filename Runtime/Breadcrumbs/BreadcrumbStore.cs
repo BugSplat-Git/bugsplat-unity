@@ -160,6 +160,12 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         // A Unity log message for an exception reads "Type: message".
         public static void AddReport(string logMessage)
         {
+            // Checked here too, so that nothing is parsed or allocated while either is off.
+            if (!enabled || !captureReports)
+            {
+                return;
+            }
+
             var text = logMessage ?? string.Empty;
             var colon = text.IndexOf(": ", StringComparison.Ordinal);
             var type = colon > 0 ? text.Substring(0, colon) : string.Empty;

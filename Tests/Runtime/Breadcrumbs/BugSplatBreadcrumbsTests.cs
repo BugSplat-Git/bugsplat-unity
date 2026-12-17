@@ -140,6 +140,33 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.IsNotNull(other.GetBreadcrumbsSnapshot());
         }
 
+        [Test]
+        public void CreateFromOptions_WithBreadcrumbsOff_ShouldLeaveAnotherClientsOn()
+        {
+            var other = BugSplat.CreateFromOptions(options);
+            options.CaptureBreadcrumbs = false;
+            var sut = BugSplat.CreateFromOptions(options);
+
+            BugSplatBreadcrumbs.Add("Still captured");
+
+            Assert.AreEqual("Still captured", Bsb1Reader.Read(other.GetBreadcrumbsSnapshot()).Breadcrumbs.Single().Message);
+            Assert.IsNull(sut.GetBreadcrumbsSnapshot());
+        }
+
+        [Test]
+        public void Shutdown_ShouldStopCapture()
+        {
+            BugSplat.Initialize(options);
+            BugSplatBreadcrumbs.Add("Before");
+            BugSplat.Shutdown();
+            BugSplatBreadcrumbs.Add("After");
+
+            var messages = Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray();
+
+            CollectionAssert.Contains(messages, "Before");
+            CollectionAssert.DoesNotContain(messages, "After");
+        }
+
         static IEnumerator ShouldCaptureAndAttachNothing(BugSplat sut)
         {
             var filtered = 0;
@@ -652,17 +679,35 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, BugSplat.NativeAttachmentLimit(reporterOn), otherAttachments, "breadcrumbs"));
         }
 
-        [Test]
-        public void DeleteLeftoverFile_ShouldDeleteOnlyThatFileAndAcceptAMissingOne()
+        [TestCase(false, false, false, "save.dat")]
+        [TestCase(true, false, true, "bugsplat-breadcrumbs.bsb,save.dat")]
+        [TestCase(false, true, false, "bugsplat-replay.bsr,save.dat")]
+        [TestCase(false, false, true, "bugsplat-breadcrumbs.bsb,save.dat")]
+        public void DeleteLeftoverFiles_ShouldDeleteOnlyFilesNoClientUses(bool breadcrumbs, bool replay, bool storeOn, string left)
         {
-            Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFile(directory, Bsb1.FileName));
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, Bsb1.FileName), "an earlier run");
-            File.WriteAllText(Path.Combine(directory, "save.dat"), "mine");
+            BugSplat.BreadcrumbsDirectoryOverride = directory;
+            BugSplat.ReplayDirectoryOverride = directory;
+            BreadcrumbStore.ResetForTests();
+            new BreadcrumbSettings { Enabled = storeOn }.Apply();
+            BugSplat.replayFileInUse = false;
+            try
+            {
+                Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFiles(breadcrumbs, replay), "with no files");
+                Directory.CreateDirectory(directory);
+                foreach (var name in new[] { Bsb1.FileName, Bsr1.FileName, "save.dat" })
+                {
+                    File.WriteAllText(Path.Combine(directory, name), "an earlier run");
+                }
 
-            BugSplat.DeleteLeftoverFile(directory, Bsb1.FileName);
+                BugSplat.DeleteLeftoverFiles(breadcrumbs, replay);
 
-            CollectionAssert.AreEqual(new[] { "save.dat" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
+                CollectionAssert.AreEquivalent(left.Split(','), Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
+            }
+            finally
+            {
+                BugSplat.BreadcrumbsDirectoryOverride = null;
+                BugSplat.ReplayDirectoryOverride = null;
+            }
         }
 
         [Test]
