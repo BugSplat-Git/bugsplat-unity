@@ -283,11 +283,11 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var sut = BugSplat.CreateFromOptions(options);
             var path = sut.ReplayFilePath;
 
-            BugSplat.DeleteLeftoverFiles(true, false);
+            BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
             Assert.True(File.Exists(path), "in use");
 
             sut.StopNativeReplay();
-            BugSplat.DeleteLeftoverFiles(true, false);
+            BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
             Assert.False(File.Exists(path), "left over");
         }
 

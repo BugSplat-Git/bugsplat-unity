@@ -679,27 +679,28 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, BugSplat.NativeAttachmentLimit(reporterOn), otherAttachments, "breadcrumbs"));
         }
 
-        [TestCase(false, false, false, "save.dat")]
-        [TestCase(true, false, true, "bugsplat-breadcrumbs.bsb,save.dat")]
-        [TestCase(false, true, false, "bugsplat-replay.bsr,save.dat")]
-        [TestCase(false, false, true, "bugsplat-breadcrumbs.bsb,save.dat")]
-        public void DeleteLeftoverFiles_ShouldDeleteOnlyFilesNoClientUses(bool breadcrumbs, bool replay, bool storeOn, string left)
+        [TestCase("", false, "save.dat")]
+        [TestCase("bugsplat-breadcrumbs.bsb", false, "bugsplat-breadcrumbs.bsb,save.dat")]
+        [TestCase("bugsplat-replay.bsr", false, "bugsplat-replay.bsr,save.dat")]
+        [TestCase("", true, "bugsplat-breadcrumbs.bsb,save.dat")]
+        public void DeleteLeftoverFiles_ShouldDeleteOnlyFilesNoClientUses(string attached, bool storeOn, string left)
         {
             BugSplat.BreadcrumbsDirectoryOverride = directory;
             BugSplat.ReplayDirectoryOverride = directory;
             BreadcrumbStore.ResetForTests();
             new BreadcrumbSettings { Enabled = storeOn }.Apply();
             BugSplat.replayFileInUse = false;
+            var nativeAttachments = new[] { Path.GetFullPath(Path.Combine(directory, attached)) };
             try
             {
-                Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFiles(breadcrumbs, replay), "with no files");
+                Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFiles(nativeAttachments), "with no files");
                 Directory.CreateDirectory(directory);
                 foreach (var name in new[] { Bsb1.FileName, Bsr1.FileName, "save.dat" })
                 {
                     File.WriteAllText(Path.Combine(directory, name), "an earlier run");
                 }
 
-                BugSplat.DeleteLeftoverFiles(breadcrumbs, replay);
+                BugSplat.DeleteLeftoverFiles(nativeAttachments);
 
                 CollectionAssert.AreEquivalent(left.Split(','), Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
             }

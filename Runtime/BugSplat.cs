@@ -8,6 +8,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 #if (UNITY_IOS || UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
@@ -715,6 +716,10 @@ namespace BugSplatUnity
 #else
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #endif
+
+#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_GAMECORE || UNITY_IOS) && !UNITY_EDITOR
+            DeleteLeftoverFiles(seededNativeAttachments);
+#endif
         }
 
         /// <summary>
@@ -927,40 +932,37 @@ namespace BugSplatUnity
                 bugSplat.UseReplay(replay, nativeReplaySink);
             }
 
-#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_GAMECORE || UNITY_IOS) && !UNITY_EDITOR
-            DeleteLeftoverFiles(breadcrumbSettings.Enabled, replay != null);
-#endif
-
             return bugSplat;
         }
 
-        // For a run with breadcrumbs or replay off, once the native reporter has started. macOS and iOS read a crashed
-        // run's attachments at the next launch, from the paths that launch registers, so a file left by an earlier run
-        // would go with this run's crash if the feature is on again by then. Not for Android: its runs alternate files
-        // and the reporter may still be reading the last run's. A file another client in this process is writing stays.
-        internal static void DeleteLeftoverFiles(bool breadcrumbs, bool replay)
+        // Deletes the breadcrumbs and replay files this client won't write, once the native reporter has started.
+        // macOS and iOS read a crashed run's attachments at the next launch, from the paths that launch registers, so a
+        // file left by an earlier run would go with this run's crash if the feature is on again by then. Not for
+        // Android: its runs alternate files and the reporter may still be reading the last run's. A file this client
+        // attaches stays, and so does one another client in this process is writing.
+        internal static void DeleteLeftoverFiles(IReadOnlyCollection<string> nativeAttachments)
         {
-            if (!breadcrumbs && !BreadcrumbStore.Enabled)
+            if (!BreadcrumbStore.Enabled)
             {
-                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName);
+                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, nativeAttachments);
             }
 
-            if (!replay && !replayFileInUse)
+            if (!replayFileInUse)
             {
-                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName);
+                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName, nativeAttachments);
             }
         }
 
         // Whether a client in this process is writing the replay file.
         internal static bool replayFileInUse;
 
-        private static void DeleteLeftoverFile(string directoryOverride, string fileName)
+        private static void DeleteLeftoverFile(string directoryOverride, string fileName, IReadOnlyCollection<string> nativeAttachments)
         {
             try
             {
                 var root = ReplayCapture.FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
-                var path = root != null ? Path.Combine(root, fileName) : null;
-                if (File.Exists(path))
+                var path = root != null ? NormalizeNativeAttachmentPath(Path.Combine(root, fileName)) : null;
+                if (File.Exists(path) && !nativeAttachments.Contains(path, nativeAttachmentPathComparer))
                 {
                     File.Delete(path);
                 }
