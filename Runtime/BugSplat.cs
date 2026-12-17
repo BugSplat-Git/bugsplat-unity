@@ -264,7 +264,7 @@ namespace BugSplatUnity
         public bool ReplayPaused => replay?.Paused ?? false;
 
         /// <summary>
-        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames, in the
+        /// The start of the replay buffer: one replay.bsr blob holding the most recent frames, in the
         /// native memory bugsplat-native writes. A crash handler can copy ReplayBufferSize bytes from here raw at
         /// any time; the format rejects a frame torn by a write in progress. Read it when you copy, not earlier: the
         /// memory is never freed, but a new recording moves the frames elsewhere. IntPtr.Zero when replay is off.
@@ -311,7 +311,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// A consistent copy of ReplayBuffer, ready to attach to a report as replay.bsr, or null
         /// when replay is off. Safe to call from any thread.
         /// </summary>
         public byte[] GetReplaySnapshot()
@@ -328,7 +328,7 @@ namespace BugSplatUnity
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
         /// <summary>
-        /// The start of the breadcrumbs buffer: one bugsplat-breadcrumbs.bsb blob holding the most recent breadcrumbs
+        /// The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the most recent breadcrumbs
         /// and log messages, in native memory that never moves and is never freed while the process runs. A crash
         /// handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format rejects an entry torn
         /// by a write in progress. IntPtr.Zero when breadcrumbs are off.
@@ -353,7 +353,7 @@ namespace BugSplatUnity
         public string BreadcrumbsFilePath => null;
 
         /// <summary>
-        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as bugsplat-breadcrumbs.bsb, or null
+        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as breadcrumbs.bsb, or null
         /// when breadcrumbs are off or none have been added. Safe to call from any thread.
         /// </summary>
         public byte[] GetBreadcrumbsSnapshot()

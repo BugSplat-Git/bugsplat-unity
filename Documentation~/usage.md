@@ -136,7 +136,7 @@ Two things are worth knowing about the timing. The runtime raises this event onl
 
 ## Breadcrumbs
 
-Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `bugsplat-breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
+Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
 
 Breadcrumbs are on by default. Add your own from any thread, before or after BugSplat initializes:
 
@@ -186,13 +186,13 @@ Breadcrumbs need native crash reporting, so they are off in the editor, on WebGL
 The native crash reporter attaches breadcrumbs to every report itself. A package that builds its own crash reports can attach the same file:
 
 - `bugsplat.BreadcrumbsBuffer` and `bugsplat.BreadcrumbsBufferSize`: the breadcrumbs as one blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time; an entry torn by a write in progress fails its checksum and is skipped.
-- `bugsplat.GetBreadcrumbsSnapshot()`: a copy of the blob, ready to attach as `bugsplat-breadcrumbs.bsb`, or null when no breadcrumb has been added.
+- `bugsplat.GetBreadcrumbsSnapshot()`: a copy of the blob, ready to attach as `breadcrumbs.bsb`, or null when no breadcrumb has been added.
 
 `bugsplat.BreadcrumbsFilePath` and `BugSplat.BreadcrumbsDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
 
 ## Replay
 
-Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
+Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
 
 It is off by default. Check **Capture Replay** on your `BugSplatOptions` asset to turn it on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
 
@@ -215,8 +215,8 @@ Replay turns itself off, with one line in the log, where it can't run: in the ed
 
 The native crash reporter attaches the frames to every report itself. A package that builds its own crash reports can attach the same file:
 
-- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `bugsplat-replay.bsr` blob in native memory that is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped. Read both when you copy rather than keeping them: the memory stays valid, but it is no longer written once replay starts again.
-- `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `bugsplat-replay.bsr`.
+- `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `replay.bsr` blob in native memory that is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write; a frame torn by a write in progress fails its checksum and is skipped. Read both when you copy rather than keeping them: the memory stays valid, but it is no longer written once replay starts again.
+- `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `replay.bsr`.
 
 `bugsplat.ReplayFilePath` and `BugSplat.ReplayDirectoryOverride` are kept so code written for 5.x still compiles. The native crash reporter keeps no file, so the path is `null` and the override has no effect.
 
