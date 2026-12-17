@@ -249,7 +249,7 @@ namespace BugSplatUnity
 #endif
 
         /// <summary>
-        /// The directory for the replay file that native crash reporters read, for every client created
+        /// Experimental. The directory for the replay file that native crash reporters read, for every client created
         /// after it is set. Set it before BugSplat initializes (from a RuntimeInitializeOnLoadMethod with
         /// AfterAssembliesLoaded, for example) when the player needs it in a particular writable location. Null,
         /// the default, means Application.persistentDataPath, or Application.temporaryCachePath when there is no
@@ -259,18 +259,19 @@ namespace BugSplatUnity
         public static string ReplayDirectoryOverride { get; set; }
 
         /// <summary>
-        /// True when replay is configured and supported here, so frames are being kept and attached
-        /// to reports. See CaptureReplay on BugSplatOptions.
+        /// Experimental: the replay API and file format may change. True when replay is configured and supported
+        /// here, so frames are being kept and attached to reports. Replay is off by default; see CaptureReplay on
+        /// BugSplatOptions.
         /// </summary>
         public bool ReplayEnabled => replay != null;
 
         /// <summary>
-        /// True while replay capture is paused with PauseReplay.
+        /// Experimental. True while replay capture is paused with PauseReplay.
         /// </summary>
         public bool ReplayPaused => replay?.Paused ?? false;
 
         /// <summary>
-        /// The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
+        /// Experimental. The start of the replay buffer: one bugsplat-replay.bsr blob holding the most recent frames,
         /// in native memory that never moves and is never freed while the process runs. A crash handler can copy
         /// ReplayBufferSize bytes from here raw at any time. A slot written during the copy fails its checksum,
         /// which covers its sequence number and capture time as well as the image, so readers drop that one frame
@@ -280,20 +281,20 @@ namespace BugSplatUnity
         public IntPtr ReplayBuffer => replay?.Ring.Pointer ?? IntPtr.Zero;
 
         /// <summary>
-        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
+        /// Experimental. The size of ReplayBuffer in bytes, or 0 when replay is off.
         /// </summary>
         public int ReplayBufferSize => replay?.Ring.Size ?? 0;
 
         /// <summary>
-        /// The file native crash reports attach, kept in step with ReplayBuffer, or null when no native
-        /// crash reporter needs one.
+        /// Experimental. The file native crash reports attach, kept in step with ReplayBuffer, or null when no
+        /// native crash reporter needs one.
         /// </summary>
         public string ReplayFilePath => nativeReplaySinkPath;
 
         /// <summary>
-        /// Stop capturing replay frames, for example while a screen shows chat, account or payment
-        /// details. Frames already captured are kept. Safe to call from any thread, and a no-op when session
-        /// replay is off.
+        /// Experimental. Stop capturing replay frames. Replay takes screenshots of everything on the screen, so call
+        /// this while a screen shows personal data, such as chat, account or payment details. Frames already captured
+        /// are kept. Safe to call from any thread, and a no-op when replay is off.
         /// </summary>
         public void PauseReplay()
         {
@@ -301,7 +302,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// Resume replay capture after PauseReplay.
+        /// Experimental. Resume replay capture after PauseReplay.
         /// </summary>
         public void ResumeReplay()
         {
@@ -309,7 +310,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
+        /// Experimental. A consistent copy of ReplayBuffer, ready to attach to a report as bugsplat-replay.bsr, or null
         /// when replay is off. Safe to call from any thread.
         /// </summary>
         public byte[] GetReplaySnapshot()

@@ -198,9 +198,13 @@ Native crash reporters read a file, so when one is on, BugSplat keeps `bugsplat-
 
 ## Replay
 
+> **Experimental:** replay's API and file format may change in a later release. Replay is off by default.
+
 Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `bugsplat-replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
 
-It is off by default. Check **Capture Replay** on your `BugSplatOptions` asset to turn it on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
+> **Privacy:** replay takes screenshots of everything on the screen, including personal data a player types or your game shows. Pause it on every screen that can show any, as shown below.
+
+Check **Capture Replay** on your `BugSplatOptions` asset to turn replay on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
 
 Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
 

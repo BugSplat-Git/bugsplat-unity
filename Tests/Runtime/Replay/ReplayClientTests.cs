@@ -71,6 +71,17 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void Constructor_ShouldLeaveReplayOff()
+        {
+            var sut = new BugSplat("database", "application", "version", false, false);
+
+            Assert.False(sut.ReplayEnabled);
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.IsNull(sut.GetReplaySnapshot());
+        }
+
+        [Test]
         public void CreateFromOptions_WhenUnsupported_ShouldLeaveReplayOff()
         {
             BugSplat.IsReplaySupported = (out string reason) =>
