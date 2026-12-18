@@ -471,6 +471,49 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_HeldInBeforeAddWhileCaptureStops_ShouldNotBeWritten([Values] bool startsAgain)
+        {
+            BreadcrumbStore.ResetForTests();
+            new BreadcrumbSettings { Enabled = true }.Apply();
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            BreadcrumbStore.BeforeAdd = entry =>
+            {
+                if (entry.Message == "Held")
+                {
+                    held.Set();
+                    release.Wait(5000);
+                }
+
+                return true;
+            };
+            try
+            {
+                BugSplatBreadcrumbs.Add("Before");
+                var worker = Task.Run(() => BugSplatBreadcrumbs.Add("Held"));
+                Assert.True(held.Wait(5000));
+
+                // As Shutdown does, and then as the next Initialize does.
+                BreadcrumbStore.Disable();
+                if (startsAgain)
+                {
+                    new BreadcrumbSettings { Enabled = true }.Apply();
+                }
+
+                release.Set();
+                Assert.True(worker.Wait(5000));
+                BugSplatBreadcrumbs.Add("After");
+
+                var expected = startsAgain ? new[] { "Before", "After" } : new[] { "Before" };
+                CollectionAssert.AreEqual(expected, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray());
+            }
+            finally
+            {
+                BreadcrumbStore.ResetForTests();
+            }
+        }
+
+        [Test]
         public void AddReport_WhileBreadcrumbsOrReportsAreOff_ShouldNotAllocate([Values] bool breadcrumbs)
         {
             BreadcrumbStore.ResetForTests();

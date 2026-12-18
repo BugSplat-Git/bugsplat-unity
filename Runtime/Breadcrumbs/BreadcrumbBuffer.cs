@@ -49,6 +49,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         // The file sink to close at the next SetSink. A failed write clears sink but not this.
         private BreadcrumbFileSink openFile;
         private Exception sinkError;
+        // Read under a lane's lock and written under all of them.
+        private int epoch;
 
         public IntPtr Pointer { get; }
         public int Size { get; }
@@ -83,12 +85,32 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public BreadcrumbWrite Add(int laneIndex, byte level, string category, string message, IReadOnlyDictionary<string, string> data, bool collapse)
         {
-            return Write(laneIndex, 0, true, level, category, message, data, null, collapse);
+            return Write(laneIndex, 0, true, level, category, message, data, null, collapse, null);
+        }
+
+        // Rejects the entry unless SetEpoch was last called with this value.
+        public BreadcrumbWrite Add(int laneIndex, byte level, string category, string message, IReadOnlyDictionary<string, string> data, bool collapse, int startedEpoch)
+        {
+            return Write(laneIndex, 0, true, level, category, message, data, null, collapse, startedEpoch);
         }
 
         public BreadcrumbWrite Add(int laneIndex, long timeUs, byte level, string category, string message, string dataJson, bool collapse)
         {
-            return Write(laneIndex, timeUs, false, level, category, message, null, dataJson, collapse);
+            return Write(laneIndex, timeUs, false, level, category, message, null, dataJson, collapse, null);
+        }
+
+        // Waits for writes in progress, so no entry that started under an earlier value is written after this returns.
+        public void SetEpoch(int value)
+        {
+            LockAll();
+            try
+            {
+                epoch = value;
+            }
+            finally
+            {
+                UnlockAll();
+            }
         }
 
         public uint Written(int laneIndex)
@@ -101,7 +123,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         }
 
         private BreadcrumbWrite Write(int laneIndex, long timeUs, bool stampNow, byte level, string category, string message,
-            IReadOnlyDictionary<string, string> data, string dataJson, bool collapse)
+            IReadOnlyDictionary<string, string> data, string dataJson, bool collapse, int? startedEpoch)
         {
             if (laneIndex < 0 || laneIndex >= lanes.Length || level > 4)
             {
@@ -114,6 +136,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             lock (lane.Gate)
             {
+                if (startedEpoch.HasValue && startedEpoch.Value != epoch)
+                {
+                    return BreadcrumbWrite.Rejected;
+                }
+
                 if (stampNow)
                 {
                     timeUs = clock();

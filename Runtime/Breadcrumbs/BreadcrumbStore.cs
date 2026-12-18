@@ -23,6 +23,10 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         private static volatile int minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;
         private static volatile Func<BugSplatBreadcrumb, bool> beforeAdd;
 
+        // Goes up each time capture is configured or stopped. An entry carries the value it started under, and the
+        // buffer rejects it if that has changed by the time it is written, for example after a wait in BeforeAdd.
+        private static volatile int epoch;
+
         [ThreadStatic]
         private static bool writing;
 
@@ -38,15 +42,31 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public static void Configure(bool breadcrumbs, bool logs, BugSplatBreadcrumbLevel minimumLog, bool reports)
         {
-            enabled = breadcrumbs;
-            captureLogs = logs;
-            minimumLogLevel = (int)minimumLog;
-            captureReports = reports;
+            lock (createGate)
+            {
+                enabled = breadcrumbs;
+                captureLogs = logs;
+                minimumLogLevel = (int)minimumLog;
+                captureReports = reports;
+                AdvanceEpoch();
+            }
         }
 
         public static void Disable()
         {
-            enabled = false;
+            lock (createGate)
+            {
+                enabled = false;
+                AdvanceEpoch();
+            }
+        }
+
+        // Waits for a write in progress. Once this returns, nothing that started under the earlier settings is written.
+        private static void AdvanceEpoch()
+        {
+            var next = epoch + 1;
+            epoch = next;
+            buffer?.SetEpoch(next);
         }
 
         public static BreadcrumbBuffer EnsureBuffer()
@@ -63,7 +83,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 {
                     try
                     {
-                        buffer = new BreadcrumbBuffer(Bsb1.DefaultLanes, SessionClock.StartUs, SessionClock.SessionId, SdkInfo.Name, SdkInfo.Version, SessionClock.NowUs);
+                        var created = new BreadcrumbBuffer(Bsb1.DefaultLanes, SessionClock.StartUs, SessionClock.SessionId, SdkInfo.Name, SdkInfo.Version, SessionClock.NowUs);
+                        created.SetEpoch(epoch);
+                        buffer = created;
                     }
                     catch (Exception)
                     {
@@ -77,6 +99,8 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public static void AddBreadcrumb(string message, string category, BugSplatBreadcrumbLevel level, IReadOnlyDictionary<string, string> data)
         {
+            // Read before the switch: if capture stops in between, the entry carries the earlier value and is rejected.
+            var started = epoch;
             if (!enabled || writing)
             {
                 return;
@@ -87,11 +111,12 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            Write(BreadcrumbLane, (byte)level, category, message, data);
+            Write(BreadcrumbLane, (byte)level, category, message, data, started);
         }
 
         public static void AddLogLine(string message, LogType type)
         {
+            var started = epoch;
             if (!enabled || !captureLogs || writing)
             {
                 return;
@@ -110,7 +135,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            Write(LogLane, (byte)level, category, message, data);
+            Write(LogLane, (byte)level, category, message, data, started);
         }
 
         private static bool Filter(bool isLogLine, ref string message, ref string category, BugSplatBreadcrumbLevel level,
@@ -211,7 +236,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             }
         }
 
-        private static void Write(int lane, byte level, string category, string message, IReadOnlyDictionary<string, string> data)
+        private static void Write(int lane, byte level, string category, string message, IReadOnlyDictionary<string, string> data, int started)
         {
             var target = EnsureBuffer();
             if (target == null)
@@ -222,7 +247,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             writing = true;
             try
             {
-                target.Add(lane, level, category, message ?? string.Empty, data, true);
+                target.Add(lane, level, category, message ?? string.Empty, data, true, started);
             }
             finally
             {
@@ -237,6 +262,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             {
                 buffer = null;
                 enabled = false;
+                epoch = epoch + 1;
                 captureLogs = true;
                 captureReports = true;
                 minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;
