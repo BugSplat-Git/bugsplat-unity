@@ -5,7 +5,7 @@ set -eu
 VERSION="${1:-9.0.0}"
 PLATFORM="${2:-all}"
 ARCHIVE="${3:-}"
-BASE="${BUGSPLAT_NATIVE_RELEASES:-https://github.com/BugSplat-Git/bugsplat-native/releases/download}"
+BASE="${BUGSPLAT_NATIVE_RELEASES:-}"
 PACKAGE="$(cd "$(dirname "$0")/.." && pwd)"
 PLUGINS="$PACKAGE/Runtime/Plugins"
 
@@ -15,7 +15,7 @@ layout() {
     windows-x86)   echo "Windows/x86|BugSplat.dll|Windows/Support~/x86|BugSplatMonitor.exe BugSplatReporter.exe BugSplatWer.dll theme" ;;
     windows-arm64) echo "Windows/ARM64|BugSplat.dll|Windows/Support~/ARM64|BugSplatMonitor.exe BugSplatReporter.exe BugSplatWer.dll theme" ;;
     macos)         echo "macOS|libbugsplat.dylib|macOS/Support~|BugSplatMonitor BugSplatReporter.app theme" ;;
-    linux-x64)     echo "Linux/x86_64|libbugsplat.so|Linux/Support~/x86_64|BugSplatMonitor BugSplatReporter theme" ;;
+    linux-x64)     echo "Linux/x86_64|libbugsplat.so|Linux/Support~/x86_64|BugSplatMonitor BugSplatReporter theme bugsplat-logo.png bugsplat-logo-dark.png" ;;
     android)       echo "Android/libs|arm64-v8a armeabi-v7a x86_64||" ;;
     ios)           echo "iOS|libbugsplat.a||" ;;
     *) echo "unknown platform $1" >&2; exit 2 ;;
@@ -30,8 +30,14 @@ install() {
   zip="$ARCHIVE"
   if [ -z "$zip" ]; then
     zip="${TMPDIR:-/tmp}/bugsplat-native-$VERSION-$name.zip"
-    echo "Downloading $BASE/v$VERSION/bugsplat-native-$VERSION-$name.zip"
-    curl -fsSL -o "$zip" "$BASE/v$VERSION/bugsplat-native-$VERSION-$name.zip"
+    if [ -z "$BASE" ]; then
+      # bugsplat-native is an internal repository: download with the signed-in gh CLI.
+      echo "Downloading bugsplat-native-$VERSION-$name.zip from BugSplat-Git/bugsplat-native release v$VERSION"
+      gh release download "v$VERSION" -R BugSplat-Git/bugsplat-native -p "bugsplat-native-$VERSION-$name.zip" -O "$zip" --clobber
+    else
+      echo "Downloading $BASE/v$VERSION/bugsplat-native-$VERSION-$name.zip"
+      curl -fsSL -o "$zip" "$BASE/v$VERSION/bugsplat-native-$VERSION-$name.zip"
+    fi
   fi
   stage="$(mktemp -d)"
   unzip -q -o "$zip" -d "$stage"

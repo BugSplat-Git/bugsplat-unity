@@ -42,7 +42,7 @@ namespace BugSplatUnity.Editor
 		// The desktop runtime, per platform. Directories are copied recursively.
 		static readonly string[] WindowsRuntimeFiles = { "BugSplatMonitor.exe", "BugSplatReporter.exe", "theme" };
 		static readonly string[] MacRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter.app", "theme" };
-		static readonly string[] LinuxRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter", "theme" };
+		static readonly string[] LinuxRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter", "theme", "bugsplat-logo.png", "bugsplat-logo-dark.png" };
 
 		internal static string GetSymUploaderName() =>
 			GetCliTarget(Application.platform, RuntimeInformation.OSArchitecture);
@@ -377,7 +377,7 @@ namespace BugSplatUnity.Editor
 			if (options.UseNativeCrashReporting &&
 				CopyRuntime("Linux", "x86_64", LinuxRuntimeFiles, buildDir, "Linux x86_64"))
 			{
-				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter and theme/ with your game.");
+				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter, theme/ and the two bugsplat-logo PNGs with your game.");
 			}
 
 			if (!options.UploadDebugSymbolsForLinux)
