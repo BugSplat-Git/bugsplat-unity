@@ -116,7 +116,7 @@ Every player platform runs the same native reporter, [bugsplat-native](Documenta
 | Capability | Windows | macOS | Linux | Android | iOS | WebGL |
 | --- | --- | --- | --- | --- | --- | --- |
 | Managed C# exceptions | Yes | Yes | Yes | Yes | Yes | Yes |
-| Native crashes (out of process) | Yes (Mono or IL2CPP) | Yes | Yes | Yes | Yes (in process) | WebAssembly traps and aborts |
+| Native crashes | Yes (Mono or IL2CPP) | Yes | Yes | Yes | Yes (in process) | WebAssembly traps and aborts (in the page) |
 | Crash dialog at crash time | Yes | Yes | Yes | No (next launch) | No (next launch) | No |
 | Hang detection | Yes | Yes | Yes | Yes | Yes | No |
 | Non-fatal capture (`CaptureReport`) | Yes | Yes | Yes | Yes | Yes | No |
