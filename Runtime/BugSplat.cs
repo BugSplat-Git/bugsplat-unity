@@ -973,22 +973,22 @@ namespace BugSplatUnity
         {
             if (!BreadcrumbStore.Enabled)
             {
-                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, nativeAttachments);
+                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, Bsb1.Magic, nativeAttachments);
             }
 
             if (Instance?.nativeReplaySinkPath == null)
             {
-                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName, nativeAttachments);
+                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName, Bsr1.Magic, nativeAttachments);
             }
         }
 
-        private static void DeleteLeftoverFile(string directoryOverride, string fileName, IReadOnlyCollection<string> nativeAttachments)
+        private static void DeleteLeftoverFile(string directoryOverride, string fileName, byte[] magic, IReadOnlyCollection<string> nativeAttachments)
         {
             try
             {
                 var root = ReplayCapture.FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
                 var path = root != null ? NormalizeNativeAttachmentPath(Path.Combine(root, fileName)) : null;
-                if (File.Exists(path) && !nativeAttachments.Contains(path, nativeAttachmentPathComparer))
+                if (File.Exists(path) && !nativeAttachments.Contains(path, nativeAttachmentPathComparer) && StartsWith(path, magic))
                 {
                     File.Delete(path);
                 }
@@ -996,6 +996,17 @@ namespace BugSplatUnity
             catch (Exception ex)
             {
                 Debug.LogWarning($"BugSplat warning: could not delete {fileName} from an earlier run: {ex.Message}");
+            }
+        }
+
+        // The file names are plain, so a game may keep a file of its own under one of them. Only a file that starts
+        // the way BugSplat's does is deleted.
+        private static bool StartsWith(string path, byte[] magic)
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var start = new byte[magic.Length];
+                return file.Read(start, 0, start.Length) == start.Length && start.SequenceEqual(magic);
             }
         }
 
@@ -1223,8 +1234,9 @@ namespace BugSplatUnity
         private static BugSplat nativeBreadcrumbClient;
 
         // For Shutdown, as StopNativeReplay, and for Initialize with breadcrumbs off after an earlier client had them on:
-        // a later client with breadcrumbs off must not send this client's file.
-        internal void StopNativeBreadcrumbs()
+        // a later client with breadcrumbs off must not send this client's file. deleteFile also removes the file, which
+        // this run wrote, so a later launch with breadcrumbs on again can't attach it to a crash from this run.
+        internal void StopNativeBreadcrumbs(bool deleteFile = false)
         {
             if (nativeBreadcrumbSinkPath == null && nativeBreadcrumbMemorySink == null)
             {
@@ -1236,6 +1248,18 @@ namespace BugSplatUnity
             if (nativeBreadcrumbSinkPath != null)
             {
                 DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                if (deleteFile)
+                {
+                    try
+                    {
+                        File.Delete(nativeBreadcrumbSinkPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"BugSplat warning: could not delete {nativeBreadcrumbSinkPath}: {ex.Message}");
+                    }
+                }
+
                 nativeBreadcrumbSinkPath = null;
             }
 

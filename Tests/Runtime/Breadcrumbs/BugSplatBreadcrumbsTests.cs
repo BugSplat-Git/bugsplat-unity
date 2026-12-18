@@ -204,11 +204,14 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 : BugSplat.CreateBreadcrumbFileSink(directory);
             var earlier = BugSplat.CreateFromOptions(options);
             BugSplatBreadcrumbs.Add("Before");
+            var file = earlier.BreadcrumbsFilePath;
+            Assert.AreEqual(!memorySink, File.Exists(file));
             options.CaptureBreadcrumbs = false;
             BugSplat.Initialize(options);
 
             BugSplatBreadcrumbs.Add("After");
 
+            Assert.False(File.Exists(file), "the file it wrote is deleted");
             Assert.AreEqual(memorySink ? Bsb1.FileName : null, unregistered);
             Assert.IsNull(earlier.BreadcrumbsFilePath, "native crash reports no longer attach the file");
             Assert.IsNull(earlier.GetBreadcrumbsSnapshot());
@@ -758,14 +761,36 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             {
                 Assert.DoesNotThrow(() => BugSplat.DeleteLeftoverFiles(nativeAttachments), "with no files");
                 Directory.CreateDirectory(directory);
-                foreach (var name in new[] { Bsb1.FileName, Bsr1.FileName, "save.dat" })
-                {
-                    File.WriteAllText(Path.Combine(directory, name), "an earlier run");
-                }
+                File.WriteAllText(Path.Combine(directory, Bsb1.FileName), "BSCRUMBS from an earlier run");
+                File.WriteAllText(Path.Combine(directory, Bsr1.FileName), "BSREPLAY from an earlier run");
+                File.WriteAllText(Path.Combine(directory, "save.dat"), "the game's");
 
                 BugSplat.DeleteLeftoverFiles(nativeAttachments);
 
                 CollectionAssert.AreEquivalent(left.Split(','), Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
+            }
+            finally
+            {
+                BugSplat.BreadcrumbsDirectoryOverride = null;
+                BugSplat.ReplayDirectoryOverride = null;
+            }
+        }
+
+        [Test]
+        public void DeleteLeftoverFiles_ShouldKeepAGamesOwnFilesWithTheSameNames()
+        {
+            BugSplat.BreadcrumbsDirectoryOverride = directory;
+            BugSplat.ReplayDirectoryOverride = directory;
+            BreadcrumbStore.ResetForTests();
+            try
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(Path.Combine(directory, Bsb1.FileName), "the game's");
+                File.WriteAllText(Path.Combine(directory, Bsr1.FileName), "BSR");
+
+                BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
+
+                CollectionAssert.AreEquivalent(new[] { Bsb1.FileName, Bsr1.FileName }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
             }
             finally
             {

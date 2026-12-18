@@ -92,7 +92,7 @@ namespace BugSplatUnity
             bugSplat.breadcrumbSettings.Apply();
             if (!bugSplat.breadcrumbSettings.Enabled)
             {
-                nativeBreadcrumbClient?.StopNativeBreadcrumbs();
+                nativeBreadcrumbClient?.StopNativeBreadcrumbs(deleteFile: true);
             }
 
             runtime = BugSplatRuntime.Create(bugSplat, hostSettings);

@@ -49,7 +49,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             new Bsb1Lane(KindLogs, 256, 2048)
         };
 
-        private static readonly byte[] Magic = Encoding.ASCII.GetBytes("BSCRUMBS");
+        internal static readonly byte[] Magic = Encoding.ASCII.GetBytes("BSCRUMBS");
 
         // A slot's CRC (slot bytes 4..7): its committed even seq as 4 little-endian bytes, then slot bytes
         // 8..used. Covering the seq means a raw copy that pairs a slot's old seq with its new contents fails
