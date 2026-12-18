@@ -448,7 +448,7 @@ namespace BugSplatUnity.Runtime.Native
 		}
 
 		/// <summary>Posts user feedback (crash type 36). Blocks until uploaded; call off the main thread.</summary>
-		public static NativeUploadResult PostFeedback(string title, string description, IReadOnlyList<string> attachments)
+		public static NativeUploadResult PostFeedback(string group, string description, IReadOnlyList<string> attachments)
 		{
 #if BUGSPLAT_NATIVE_SUPPORTED
 			if (!IsInitialized) return new NativeUploadResult { Result = BugSplatNative.Result.NotInitialized };
@@ -471,7 +471,7 @@ namespace BugSplatUnity.Runtime.Native
 				}
 
 				var result = BugSplatNative.UploadResult.Create();
-				var rc = (BugSplatNative.Result)BugSplatNative.bugsplat_post_feedback(title ?? string.Empty, description ?? string.Empty, array, (UIntPtr)count, ref result);
+				var rc = (BugSplatNative.Result)BugSplatNative.bugsplat_post_feedback(group ?? string.Empty, description ?? string.Empty, array, (UIntPtr)count, ref result);
 				return Take(rc, ref result);
 			}
 			catch (Exception ex)
