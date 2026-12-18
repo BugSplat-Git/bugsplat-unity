@@ -179,7 +179,7 @@ BugSplatBreadcrumbs.BeforeAdd = entry =>
 };
 ```
 
-BugSplat keeps the latest 256 breadcrumbs. Each one has an entry of 2,048 bytes, so the memory is about 512 KB, allocated once by the native crash reporter. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb takes about a microsecond and allocates no memory unless `BeforeAdd` is set.
+BugSplat keeps the latest 256 breadcrumbs, in memory the native crash reporter allocates once. A message longer than 480 bytes of UTF-8 is cut, and data that doesn't fit in the breadcrumb's entry is left out. Adding a breadcrumb takes about a microsecond and allocates no memory unless `BeforeAdd` is set.
 
 ### Reports
 
