@@ -54,6 +54,7 @@ namespace BugSplatUnity.Runtime.Native
 		private static string operatingSystem = string.Empty;
 
 		private static string initializedDatabase, initializedApplication, initializedVersion;
+		private static bool initializedWithBreadcrumbs;
 
 		/// <summary>The bugsplat-native version string, once initialized.</summary>
 		public static string Version { get; private set; } = string.Empty;
@@ -76,6 +77,12 @@ namespace BugSplatUnity.Runtime.Native
 			{
 				if (database == initializedDatabase && application == initializedApplication && version == initializedVersion)
 				{
+					// bugsplat-native reads the breadcrumb switch once, when it starts.
+					if (settings != null && settings.Breadcrumbs && !initializedWithBreadcrumbs)
+					{
+						Debug.LogWarning("BugSplat warning: breadcrumbs stay off until the game exits, because a client created earlier started native crash reporting without them. Create the client that turns breadcrumbs on first.");
+					}
+
 					return true;
 				}
 
@@ -170,6 +177,7 @@ namespace BugSplatUnity.Runtime.Native
 				initializedDatabase = database;
 				initializedApplication = application;
 				initializedVersion = version;
+				initializedWithBreadcrumbs = settings.Breadcrumbs;
 				Version = BugSplatNative.Utf8(BugSplatNative.bugsplat_version_string()) ?? string.Empty;
 				try { operatingSystem = SystemInfo.operatingSystem ?? string.Empty; } catch (Exception) { operatingSystem = string.Empty; }
 				LastError = string.Empty;

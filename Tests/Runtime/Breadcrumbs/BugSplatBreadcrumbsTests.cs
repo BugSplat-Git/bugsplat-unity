@@ -151,7 +151,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void BuiltInCode_AfterAClientWithBreadcrumbs_ShouldNotAttachThem()
+        public void BuiltInCode_AfterAClientWithBreadcrumbs_ShouldNotExposeThem()
         {
             var other = BugSplat.CreateFromOptions(options);
             var sut = new BugSplat("database", "application", "version", false, false);

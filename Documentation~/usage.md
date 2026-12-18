@@ -142,7 +142,14 @@ Breadcrumbs are one timeline of what happened before the crash: events BugSplat 
 
 > **Privacy:** breadcrumbs can contain personal data. Unity log warnings and errors, from your code and from the packages you use, go with every report unless you turn off **Capture Log Messages**. `BugSplatBreadcrumbs.BeforeAdd`, shown below, can remove private text.
 
-Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't capture or attach breadcrumbs. Every client in the process shares the breadcrumbs, and the one from `BugSplat.Initialize` decides whether they are on and what is captured.
+Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't turn breadcrumbs on.
+
+The native crash reporter starts once in a process, with the first client that uses it, and keeps one set of breadcrumbs for every client. If your game creates more than one client:
+
+- Every report the native crash reporter sends carries the breadcrumbs, whichever client posted it. A `BugSplat` constructed in code sends them too when the client from `BugSplat.Initialize` has breadcrumbs on.
+- The first client decides whether breadcrumbs are kept until the game exits. If it had them off, a later client that turns them on captures nothing, and BugSplat logs a warning. Create the client from `BugSplat.Initialize` before any other.
+- If the first client had breadcrumbs on and `BugSplat.Initialize` then runs with them off, no new breadcrumbs are added. The ones already kept still go with reports.
+- The client from `BugSplat.Initialize` decides which breadcrumbs are added. The options below are its options.
 
 With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
 
