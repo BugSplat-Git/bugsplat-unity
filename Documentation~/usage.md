@@ -142,7 +142,9 @@ Breadcrumbs are one timeline of what happened before the crash: events BugSplat 
 
 > **Privacy:** breadcrumbs can contain personal data. Unity log warnings and errors, from your code and from the packages you use, go with every report unless you turn off **Capture Log Messages**. `BugSplatBreadcrumbs.BeforeAdd`, shown below, can remove private text.
 
-Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't capture or attach breadcrumbs. Every client in the process shares the breadcrumbs, and the one from `BugSplat.Initialize` decides whether they are on and what is captured.
+Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't turn breadcrumbs on.
+
+If your game creates more than one client, create the one from `BugSplat.Initialize` first. The native crash reporter starts once, with the first client that uses it, and that client's **Capture Breadcrumbs** setting decides whether breadcrumbs are kept until the game exits. Every client in the process shares the breadcrumbs: the client from `BugSplat.Initialize` decides which ones are added, and the native crash reporter puts them in every report it sends, whichever client posted it.
 
 With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
 
