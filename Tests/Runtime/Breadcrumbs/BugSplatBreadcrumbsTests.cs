@@ -838,7 +838,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [TestCase("", false, "save.dat")]
         [TestCase("breadcrumbs.bsb", false, "breadcrumbs.bsb,save.dat")]
         [TestCase("replay.bsr", false, "replay.bsr,save.dat")]
-        [TestCase("", true, "breadcrumbs.bsb,save.dat")]
+        [TestCase("", true, "save.dat")]
         public void DeleteLeftoverFiles_ShouldDeleteOnlyFilesNoClientUses(string attached, bool storeOn, string left)
         {
             BugSplat.BreadcrumbsDirectoryOverride = directory;
@@ -862,6 +862,28 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             {
                 BugSplat.BreadcrumbsDirectoryOverride = null;
                 BugSplat.ReplayDirectoryOverride = null;
+            }
+        }
+
+        [Test]
+        public void DeleteLeftoverFiles_ShouldKeepTheBreadcrumbsFileUntilTheClientWritingItStops()
+        {
+            BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(directory);
+            BugSplat.BreadcrumbsDirectoryOverride = directory;
+            try
+            {
+                var path = BugSplat.Initialize(options).BreadcrumbsFilePath;
+
+                BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
+                Assert.True(File.Exists(path), "in use");
+
+                BugSplat.Shutdown();
+                BugSplat.DeleteLeftoverFiles(Array.Empty<string>());
+                Assert.False(File.Exists(path), "left over");
+            }
+            finally
+            {
+                BugSplat.BreadcrumbsDirectoryOverride = null;
             }
         }
 

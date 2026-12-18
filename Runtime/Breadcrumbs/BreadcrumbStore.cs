@@ -38,6 +38,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public static BreadcrumbBuffer Buffer => buffer;
 
+        // The file a client's native sink keeps up to date with the buffer, or null when there is none.
+        public static string FilePath => buffer?.FilePath;
+
         public static void Configure(bool breadcrumbs, bool logs, BugSplatBreadcrumbLevel minimumLog, bool reports)
         {
             lock (createGate)

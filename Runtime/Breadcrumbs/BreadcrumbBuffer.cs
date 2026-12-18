@@ -54,6 +54,10 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public IntPtr Pointer { get; }
         public int Size { get; }
+
+        // The file this buffer is mirrored to, or null.
+        public string FilePath => (sink as BreadcrumbFileSink)?.AttachmentPath;
+
         public int LaneCount => lanes.Length;
 
         public BreadcrumbBuffer(Bsb1Lane[] laneConfigs, long sessionStartUs, Guid sessionId, string sdk, string sdkVersion, Func<long> clock)

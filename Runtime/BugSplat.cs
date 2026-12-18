@@ -969,10 +969,11 @@ namespace BugSplatUnity
         // macOS and iOS read a crashed run's attachments at the next launch, from the paths that launch registers, so a
         // file left by an earlier run would go with this run's crash if the feature is on again by then. Not for
         // Android: its runs alternate files and the reporter may still be reading the last run's. A file this client
-        // attaches stays, and so does one another client in this process is writing.
+        // attaches stays, and so does one another client in this process is writing. Breadcrumbs being on is not
+        // enough: a client without a native crash reporter keeps them in memory only, and the file is an earlier run's.
         internal static void DeleteLeftoverFiles(IReadOnlyCollection<string> nativeAttachments)
         {
-            if (!BreadcrumbStore.Enabled)
+            if (BreadcrumbStore.FilePath == null)
             {
                 DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, Bsb1.Magic, nativeAttachments);
             }
