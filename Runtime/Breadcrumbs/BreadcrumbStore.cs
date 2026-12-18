@@ -115,7 +115,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             message = entry.Message;
             category = entry.Category;
             data = entry.Data;
-            return true;
+
+            // The filter is the game's code and can take a while. An entry it held while capture stopped is not kept.
+            return enabled;
         }
 
         public static void AddReport(string exceptionType, string message)

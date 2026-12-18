@@ -144,7 +144,12 @@ Breadcrumbs are one timeline of what happened before the crash: events BugSplat 
 
 Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't turn breadcrumbs on.
 
-If your game creates more than one client, create the one from `BugSplat.Initialize` first. The native crash reporter starts once, with the first client that uses it, and that client's **Capture Breadcrumbs** setting decides whether breadcrumbs are kept until the game exits. Every client in the process shares the breadcrumbs: the client from `BugSplat.Initialize` decides which ones are added, and the native crash reporter puts them in every report it sends, whichever client posted it.
+The native crash reporter starts once in a process, with the first client that uses it, and keeps one set of breadcrumbs for every client. If your game creates more than one client:
+
+- Every report the native crash reporter sends carries the breadcrumbs, whichever client posted it. A `BugSplat` constructed in code sends them too when the client from `BugSplat.Initialize` has breadcrumbs on.
+- The first client decides whether breadcrumbs are kept until the game exits. If it had them off, a later client that turns them on captures nothing, and BugSplat logs a warning. Create the client from `BugSplat.Initialize` before any other.
+- If the first client had breadcrumbs on and `BugSplat.Initialize` then runs with them off, no new breadcrumbs are added. The ones already kept still go with reports.
+- The client from `BugSplat.Initialize` decides which breadcrumbs are added. The options below are its options.
 
 With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
 
@@ -181,7 +186,7 @@ BugSplatBreadcrumbs.BeforeAdd = entry =>
 };
 ```
 
-BugSplat keeps the latest 256 breadcrumbs. Each one has an entry of 2,048 bytes, so the memory is about 512 KB, allocated once by the native crash reporter. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb takes about a microsecond and allocates no memory unless `BeforeAdd` is set.
+BugSplat keeps the latest 256 breadcrumbs, in memory the native crash reporter allocates once. A message longer than 480 bytes of UTF-8 is cut, and data that doesn't fit in the breadcrumb's entry is left out. Adding a breadcrumb takes about a microsecond and allocates no memory unless `BeforeAdd` is set.
 
 ### Reports
 

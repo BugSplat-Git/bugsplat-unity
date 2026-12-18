@@ -74,7 +74,8 @@ namespace BugSplatUnity.Runtime.Reporter
 
             BreadcrumbStore.AddReport(exception.GetType().Name, exception.Message);
 
-            options = options ?? new ReportPostOptions();
+            // A copy, so the attachments and attributes this post adds stay off the caller's options.
+            options = options?.Copy() ?? new ReportPostOptions();
             options.SetSuppressedReportCount(suppressedCount);
 
             yield return Post(stackTrace, options, callback);

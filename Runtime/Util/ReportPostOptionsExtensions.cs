@@ -44,6 +44,28 @@ namespace BugSplatUnity.Runtime.Util
             }
         }
 
+        // A copy with its own collections, for adding a report's generated attachments without touching the caller's.
+        public static ReportPostOptions Copy(this IReportPostOptions options)
+        {
+            var copy = new ReportPostOptions
+            {
+                Description = options.Description,
+                Email = options.Email,
+                Key = options.Key,
+                Notes = options.Notes,
+                User = options.User,
+                CrashTypeId = options.CrashTypeId
+            };
+            copy.AdditionalAttachments.AddRange(options.AdditionalAttachments);
+            copy.AdditionalFormDataParams.AddRange(options.AdditionalFormDataParams);
+            foreach (var attribute in options.AdditionalAttributes)
+            {
+                copy.AdditionalAttributes[attribute.Key] = attribute.Value;
+            }
+
+            return copy;
+        }
+
         public static void SetSuppressedReportCount(this IReportPostOptions options, int suppressedCount)
         {
             if (suppressedCount > 0)

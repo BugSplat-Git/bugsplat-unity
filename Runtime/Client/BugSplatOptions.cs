@@ -83,7 +83,7 @@ namespace BugSplatUnity.Runtime.Client
 		public List<string> PersistentDataFileAttachmentPaths;
 
 		[Header("Replay (Experimental)")]
-		[Tooltip("Experimental: the API and file format may change. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. The screenshots show everything on the screen, including personal data a player types or your game shows; call BugSplat.Instance.PauseReplay() while a screen shows any. Needs native crash reporting, so not available in the editor or on WebGL; also not in batch mode or on devices without asynchronous GPU readback.")]
+		[Tooltip("Experimental: the API and file format may change. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang, error and feedback reports. Off by default. Nothing is uploaded unless a report is sent. The screenshots show everything on the screen, including personal data a player types or your game shows; call BugSplat.Instance.PauseReplay() while a screen shows any. Needs native crash reporting, so not available in the editor or on WebGL; also not in batch mode or on devices without asynchronous GPU readback.")]
 		public bool CaptureReplay;
 
 		[Tooltip("Milliseconds between replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
