@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `new BugSplat(database, application, version, useNativeCrashReporting = true, capturePlayerLog = true, NativeSettings nativeSettings = null, IEnumerable<string> nativeAttachments = null, bool captureWebAssemblyCrashes = true)` replaces the constructor with per-platform booleans and Apple submission parameters. `SetWindowsCrashDialogEnabled` is `SetCrashDialogEnabled`; `SetWindowsHangDetectionTimeout` is gone (the timeout is a startup option). `AutoSubmitCrashReportSetting` / `AutoSubmitFatalHangReportSetting` are gone.
 - The `my-unity-crasher` sample offers the same NATIVE (capture without crashing, null pointer write), HANG and FEEDBACK sections on every platform, plus Windows' FAIL-FAST rows.
 - CI no longer compiles Objective-C bridges; there are none. bugsplat-native is built and tested in its own repository.
-- **Xbox players report managed exceptions only in this version.** Native crash reporting on Xbox is not available yet, and `UseNativeCrashReportingForXbox` has no effect until it is.
+- **Xbox (GDK) players report native crashes through the BugSplat Xbox add-on**, which now supplies the Xbox build of bugsplat-native. This version needs BugSplat Xbox add-on 2.0.0 or newer. `UseNativeCrashReportingForXbox` (on by default) turns native crash reporting off for Xbox builds. Without the add-on, an Xbox player logs a warning and reports managed exceptions only. Xbox has no crash dialog, so `UploadPolicy.Dialog` uploads without one there.
 
 ### Added
 

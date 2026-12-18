@@ -2,7 +2,7 @@
 // the platform differences (which process writes the dump, whether a dialog exists, where the
 // helpers live) are the SDK's business. In the editor and on WebGL there is no native library:
 // IsSupportedPlatform is false and every call is a no-op, so BugSplat.cs needs no platform #ifs.
-#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_STANDALONE_LINUX || UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_STANDALONE_LINUX || UNITY_ANDROID || UNITY_IOS || UNITY_GAMECORE) && !UNITY_EDITOR
 #define BUGSPLAT_NATIVE_SUPPORTED
 #endif
 
@@ -65,6 +65,24 @@ namespace BugSplatUnity.Runtime.Native
 		/// <summary>True when the library failed to load because this is a 32-bit ARM Android player, which bugsplat-native does not ship for.</summary>
 		public static bool Unsupported32BitArm { get; private set; }
 
+		/// <summary>True when the library failed to load in an Xbox player: it ships in the BugSplat Xbox add-on, not in this package.</summary>
+		public static bool XboxAddOnMissing { get; private set; }
+
+		internal const string XboxAddOnMissingMessage =
+			"native Xbox crash reporting needs the BugSplat Xbox add-on, available to verified Xbox developers from the Gaming Consoles tab of your database's Integrations page in BugSplat. " +
+			"Managed exceptions are still reported. To silence this, uncheck Use Native Crash Reporting For Xbox in Edit > Project Settings > BugSplat.";
+
+		/// <summary>A console has no desktop to show the crash dialog on, so Dialog uploads quietly there.</summary>
+		internal static UploadPolicy EffectiveUploadPolicy(UploadPolicy requested, bool hasCrashDialog) =>
+			requested == UploadPolicy.Dialog && !hasCrashDialog ? UploadPolicy.Quiet : requested;
+
+		private static bool HasCrashDialog =>
+#if UNITY_GAMECORE
+			false;
+#else
+			true;
+#endif
+
 		internal static string LibraryLoadFailure(bool unsupported32BitArm, string detail) =>
 			unsupported32BitArm
 				? "native crash reports are not available for 32-bit ARM players. C# exceptions and feedback are still reported."
@@ -115,7 +133,7 @@ namespace BugSplatUnity.Runtime.Native
 					return false;
 				}
 
-				BugSplatNative.bugsplat_options_set_upload_policy(o, (int)settings.UploadPolicy);
+				BugSplatNative.bugsplat_options_set_upload_policy(o, (int)EffectiveUploadPolicy(settings.UploadPolicy, HasCrashDialog));
 				BugSplatNative.bugsplat_options_set_dump_type(o, (int)settings.DumpType);
 				BugSplatNative.bugsplat_options_set_hang_detection(o, settings.HangDetectionTimeoutMs, (int)settings.HangPolicy);
 				BugSplatNative.bugsplat_options_set_open_support_url(o, settings.OpenSupportUrl ? 1 : 0);
@@ -136,8 +154,11 @@ namespace BugSplatUnity.Runtime.Native
 				BugSplatNative.bugsplat_options_set_crash_completion(o, 1 /* BUGSPLAT_COMPLETION_TERMINATE */);
 				if (!string.IsNullOrEmpty(settings.StoreDir)) BugSplatNative.bugsplat_options_set_store_dir(o, settings.StoreDir);
 				if (!string.IsNullOrEmpty(settings.MonitorPath)) BugSplatNative.bugsplat_options_set_monitor_path(o, settings.MonitorPath);
-				if (!string.IsNullOrEmpty(settings.ReporterPath)) BugSplatNative.bugsplat_options_set_reporter_path(o, settings.ReporterPath);
-				if (!string.IsNullOrEmpty(settings.ThemeDir)) BugSplatNative.bugsplat_options_set_theme_dir(o, settings.ThemeDir);
+				if (HasCrashDialog)
+				{
+					if (!string.IsNullOrEmpty(settings.ReporterPath)) BugSplatNative.bugsplat_options_set_reporter_path(o, settings.ReporterPath);
+					if (!string.IsNullOrEmpty(settings.ThemeDir)) BugSplatNative.bugsplat_options_set_theme_dir(o, settings.ThemeDir);
+				}
 				if (!string.IsNullOrEmpty(key)) BugSplatNative.bugsplat_options_set_key(o, key);
 				if (!string.IsNullOrEmpty(user)) BugSplatNative.bugsplat_options_set_user(o, user);
 				if (!string.IsNullOrEmpty(email)) BugSplatNative.bugsplat_options_set_email(o, email);
@@ -196,7 +217,10 @@ namespace BugSplatUnity.Runtime.Native
 #if UNITY_ANDROID
 				Unsupported32BitArm = IntPtr.Size == 4;
 #endif
-				LastError = LibraryLoadFailure(Unsupported32BitArm, ex.Message);
+#if UNITY_GAMECORE
+				XboxAddOnMissing = true;
+#endif
+				LastError = XboxAddOnMissing ? XboxAddOnMissingMessage : LibraryLoadFailure(Unsupported32BitArm, ex.Message);
 				return false;
 			}
 			catch (EntryPointNotFoundException ex)
@@ -303,9 +327,9 @@ namespace BugSplatUnity.Runtime.Native
 		}
 #endif
 
-		/// <summary>Windows players keep BugSplat's UnityNative crash type so IL2CPP frames symbolicate through LineNumberMappings.json.</summary>
+		/// <summary>Windows and Xbox players keep BugSplat's UnityNative crash type so IL2CPP frames symbolicate through LineNumberMappings.json.</summary>
 		private static int DefaultCrashTypeId =>
-#if UNITY_STANDALONE_WIN
+#if UNITY_STANDALONE_WIN || UNITY_GAMECORE
 			15;
 #else
 			0;
@@ -382,7 +406,7 @@ namespace BugSplatUnity.Runtime.Native
 			return Guard(() => BugSplatNative.bugsplat_remove_attachment(path) == 0);
 		}
 
-		public static void SetQuietMode(bool quiet) { if (IsInitialized) Guard(() => { BugSplatNative.bugsplat_set_quiet_mode(quiet ? 1 : 0); return 0; }); }
+		public static void SetQuietMode(bool quiet) { if (IsInitialized) Guard(() => { BugSplatNative.bugsplat_set_quiet_mode(quiet || !HasCrashDialog ? 1 : 0); return 0; }); }
 
 		/// <summary>Dump the live process out of process; the report flows like a crash. The game keeps running.</summary>
 		public static bool CaptureReport() => IsInitialized && Guard(() => BugSplatNative.bugsplat_capture_report() == 0);

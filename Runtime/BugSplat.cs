@@ -512,7 +512,7 @@ namespace BugSplatUnity
                         NativeCrashReporter.PostPendingReportsAsync();
                     }
                 }
-                else if (NativeCrashReporter.Unsupported32BitArm)
+                else if (NativeCrashReporter.Unsupported32BitArm || NativeCrashReporter.XboxAddOnMissing)
                 {
                     Debug.LogWarning($"BugSplat warning: {NativeCrashReporter.LastError}");
                 }
@@ -661,7 +661,7 @@ namespace BugSplatUnity
                 options.Database,
                 application,
                 version,
-                options.UseNativeCrashReporting,
+                NativeCrashReportingRequested(options, IsXboxPlayer),
                 options.CapturePlayerLog,
                 nativeSettings,
                 nativeAttachments,
@@ -722,6 +722,17 @@ namespace BugSplatUnity
 
             return bugSplat;
         }
+
+        // Xbox has its own switch: its native library ships in the BugSplat Xbox add-on.
+        internal static bool NativeCrashReportingRequested(BugSplatOptions options, bool xboxPlayer) =>
+            xboxPlayer ? options.UseNativeCrashReportingForXbox : options.UseNativeCrashReporting;
+
+        private static bool IsXboxPlayer =>
+#if UNITY_GAMECORE
+            true;
+#else
+            false;
+#endif
 
         internal delegate bool ReplaySupportCheck(out string reason);
 

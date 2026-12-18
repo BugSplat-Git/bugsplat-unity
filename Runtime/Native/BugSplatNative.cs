@@ -7,7 +7,7 @@
 // the editor or WebGL: BugSplatNativeSupported is false there and NativeCrashReporter short-circuits
 // before any of these would run, so a missing library never throws a DllNotFoundException at edit
 // time.
-#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_STANDALONE_LINUX || UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_STANDALONE_LINUX || UNITY_ANDROID || UNITY_IOS || UNITY_GAMECORE) && !UNITY_EDITOR
 #define BUGSPLAT_NATIVE_SUPPORTED
 #endif
 
