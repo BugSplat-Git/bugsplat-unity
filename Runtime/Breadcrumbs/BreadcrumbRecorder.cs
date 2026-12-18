@@ -90,7 +90,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private static void OnLogMessage(string message, string stackTrace, LogType type)
         {
-            BreadcrumbStore.AddLogLine(message, type);
+            BreadcrumbStore.AddLogMessage(message, type);
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)

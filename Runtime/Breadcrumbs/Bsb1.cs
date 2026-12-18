@@ -33,7 +33,6 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         internal const int Alignment = 64;
 
         internal const uint KindBreadcrumbs = 1;
-        internal const uint KindLogs = 2;
 
         internal const byte FlagMessageTruncated = 0x01;
         internal const byte FlagDataDropped = 0x02;
@@ -45,8 +44,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal static readonly Bsb1Lane[] DefaultLanes =
         {
-            new Bsb1Lane(KindBreadcrumbs, 128, 2048),
-            new Bsb1Lane(KindLogs, 256, 2048)
+            new Bsb1Lane(KindBreadcrumbs, 256, 2048)
         };
 
         internal static readonly byte[] Magic = Encoding.ASCII.GetBytes("BSCRUMBS");

@@ -26,7 +26,6 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Serializable]
         class ExpectedEntry
         {
-            public string kind;
             public uint seq;
             public long timeUs;
             public long lastTimeUs;
@@ -60,7 +59,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
         static readonly string[] Vectors =
         {
-            "empty", "basic", "wrapped", "repeat", "torn", "bad-crc", "bad-header-crc", "bad-lane-crc", "truncated",
+            "empty", "basic", "two-lanes", "wrapped", "repeat", "torn", "bad-crc", "bad-header-crc", "bad-lane-crc", "truncated",
             "long", "unknown-lane", "default-size", "stale-seq"
         };
 
@@ -78,23 +77,24 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
         static Bsb1Lane Crumbs(int count, int size) => new Bsb1Lane(Bsb1.KindBreadcrumbs, count, size);
 
-        static Bsb1Lane Logs(int count, int size) => new Bsb1Lane(Bsb1.KindLogs, count, size);
+        // Files written before the SDKs kept one lane have a second lane of kind 2.
+        static Bsb1Lane SecondKind(int count, int size) => new Bsb1Lane(2, count, size);
 
         static BreadcrumbBuffer Basic()
         {
-            var b = Make("unity", "5.2.0", Crumbs(8, 256), Logs(8, 256));
+            var b = Make("unity", "5.2.0", Crumbs(16, 256));
             Add(b, 0, 1000, Info, "navigation", "Scene loaded", "{\"scene\":\"MainMenu\"}");
             Add(b, 0, 4200, Info, "", "Opened inventory");
-            Add(b, 1, 5100, Warning, "unity", "Texture \"sword_d\" has no mipmaps");
+            Add(b, 0, 5100, Warning, "log", "Texture \"sword_d\" has no mipmaps");
             Add(b, 0, 6300, Warning, "store", "Purchase failed ⚠ réseau", "{\"sku\":\"gems_100\",\"price\":4.99,\"retry\":true}");
-            Add(b, 1, 7400, Error, "unity", "NullReferenceException: Object reference not set");
+            Add(b, 0, 7400, Error, "log", "NullReferenceException: Object reference not set");
             return b;
         }
 
         [Test]
         public void Writer_ShouldReproduceEmpty()
         {
-            var b = Make("unity", "5.2.0", Crumbs(4, 128), Logs(4, 128));
+            var b = Make("unity", "5.2.0", Crumbs(4, 128));
 
             CollectionAssert.AreEqual(Golden("empty"), b.Snapshot());
         }
@@ -106,17 +106,25 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Writer_ShouldReproduceTwoLanes()
+        {
+            var b = Make("unity", "5.2.0", Crumbs(8, 256), SecondKind(8, 256));
+            Add(b, 0, 1000, Info, "navigation", "Scene loaded", "{\"scene\":\"MainMenu\"}");
+            Add(b, 0, 4200, Info, "", "Opened inventory");
+            Add(b, 1, 5100, Warning, "unity", "Texture \"sword_d\" has no mipmaps");
+            Add(b, 0, 6300, Warning, "store", "Purchase failed ⚠ réseau", "{\"sku\":\"gems_100\",\"price\":4.99,\"retry\":true}");
+            Add(b, 1, 7400, Error, "unity", "NullReferenceException: Object reference not set");
+
+            CollectionAssert.AreEqual(Golden("two-lanes"), b.Snapshot());
+        }
+
+        [Test]
         public void Writer_ShouldReproduceWrapped()
         {
-            var b = Make("unreal", "1.11.0", Crumbs(4, 128), Logs(4, 128));
+            var b = Make("unreal", "1.11.0", Crumbs(4, 128));
             for (var i = 1; i <= 10; i++)
             {
                 Add(b, 0, i * 1000, Info, "default", $"Checkpoint {i}");
-            }
-
-            for (var i = 1; i <= 6; i++)
-            {
-                Add(b, 1, i * 1500, Warning, "LogTemp", $"Warning number {i}");
             }
 
             CollectionAssert.AreEqual(Golden("wrapped"), b.Snapshot());
@@ -125,18 +133,19 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Writer_ShouldReproduceRepeat()
         {
-            var b = Make("unreal", "1.11.0", Crumbs(4, 128), Logs(4, 128));
+            const string shaders = "{\"channel\":\"LogShaders\"}";
+            var b = Make("unreal", "1.11.0", Crumbs(8, 128));
             Add(b, 0, 500, Info, "ui", "Clicked Retry");
             Add(b, 0, 900, Info, "ui", "Clicked Retry");
-            Add(b, 1, 1000, Warning, "LogShaders", "Shader not found");
+            Add(b, 0, 1000, Warning, "log", "Shader not found", shaders);
             for (var i = 1; i < 120; i++)
             {
-                Add(b, 1, 1000 + i * 16, Warning, "LogShaders", "Shader not found");
+                Add(b, 0, 1000 + i * 16, Warning, "log", "Shader not found", shaders);
             }
 
-            Add(b, 1, 3000, Error, "LogShaders", "Shader not found");
-            Add(b, 1, 3100, Warning, "LogShaders", "Shader not found", collapse: false);
-            Add(b, 1, 3200, Warning, "LogShaders", "Shader not found", collapse: false);
+            Add(b, 0, 3000, Error, "log", "Shader not found", shaders);
+            Add(b, 0, 3100, Warning, "log", "Shader not found", shaders, collapse: false);
+            Add(b, 0, 3200, Warning, "log", "Shader not found", shaders, collapse: false);
 
             CollectionAssert.AreEqual(Golden("repeat"), b.Snapshot());
         }
@@ -144,7 +153,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Writer_ShouldReproduceLong()
         {
-            var b = Make("native", "10.0.0", Crumbs(4, 128), Logs(4, 128));
+            var b = Make("native", "10.0.0", Crumbs(4, 128));
             Add(b, 0, 1000, Info, "ab", string.Concat(Enumerable.Repeat("é", 100)), "{\"dropped\":true}");
             Add(b, 0, 2000, Info, "default", "Short message",
                 "{\"note\":\"this data object is far too long to fit in what is left of a 128 byte slot\"}");
@@ -156,10 +165,10 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Writer_ShouldReproduceUnknownLane()
         {
-            var b = Make("native", "10.0.0", Crumbs(4, 128), new Bsb1Lane(99, 4, 128), Logs(4, 128));
+            var b = Make("native", "10.0.0", Crumbs(4, 128), new Bsb1Lane(99, 4, 128));
             Add(b, 0, 1000, Info, "default", "Known lane");
             Add(b, 1, 1500, Info, "default", "Unknown lane kind");
-            Add(b, 2, 2000, Fatal, "main", "Out of memory");
+            Add(b, 0, 2000, Fatal, "main", "Out of memory");
 
             CollectionAssert.AreEqual(Golden("unknown-lane"), b.Snapshot());
         }
@@ -167,15 +176,15 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Writer_ShouldReproduceDefaultSize()
         {
-            var b = Make("unity", "5.2.0", Crumbs(128, 512), Logs(256, 512));
+            var b = Make("unity", "5.2.0", Crumbs(256, 512));
             Add(b, 0, 250, Info, "lifecycle", "Focus gained");
             Add(b, 0, 1250, Info, "navigation", "Scene loaded", "{\"scene\":\"Level1\"}");
-            Add(b, 1, 2250, Debug, "unity", "Debug line");
+            Add(b, 0, 2250, Debug, "log", "Debug line");
             Add(b, 0, 19000, Error, "error", "Exception reported: InvalidOperationException");
 
             var blob = b.Snapshot();
 
-            Assert.AreEqual(196800, blob.Length);
+            Assert.AreEqual(131264, blob.Length);
             CollectionAssert.AreEqual(Golden("default-size"), blob);
         }
 
@@ -205,7 +214,6 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             {
                 var e = expected.entries[i];
                 var a = result.Entries[i];
-                Assert.AreEqual(e.kind, a.Kind, $"entry {i}");
                 Assert.AreEqual(e.seq, a.Seq, $"entry {i}");
                 Assert.AreEqual(e.timeUs, a.TimeUs, $"entry {i}");
                 Assert.AreEqual(e.lastTimeUs, a.LastTimeUs, $"entry {i}");

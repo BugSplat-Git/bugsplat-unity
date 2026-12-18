@@ -8,7 +8,6 @@
   "skippedLanes": 0,
   "entries": [
     {
-      "kind": "event",
       "seq": 1,
       "timeUs": 1796650001000000,
       "lastTimeUs": 1796650001000000,
@@ -22,20 +21,18 @@
       "truncated": false
     },
     {
-      "kind": "log",
-      "seq": 1,
+      "seq": 3,
       "timeUs": 1796650005100000,
       "lastTimeUs": 1796650005100000,
       "repeat": 1,
       "level": "warning",
-      "category": "unity",
+      "category": "log",
       "message": "Texture \"sword_d\" has no mipmaps",
       "data": null,
       "truncated": false
     },
     {
-      "kind": "event",
-      "seq": 3,
+      "seq": 4,
       "timeUs": 1796650006300000,
       "lastTimeUs": 1796650006300000,
       "repeat": 1,
@@ -50,13 +47,12 @@
       "truncated": false
     },
     {
-      "kind": "log",
-      "seq": 2,
+      "seq": 5,
       "timeUs": 1796650007400000,
       "lastTimeUs": 1796650007400000,
       "repeat": 1,
       "level": "error",
-      "category": "unity",
+      "category": "log",
       "message": "NullReferenceException: Object reference not set",
       "data": null,
       "truncated": false

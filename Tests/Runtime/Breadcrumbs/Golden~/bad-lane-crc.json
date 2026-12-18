@@ -8,7 +8,6 @@
   "skippedLanes": 1,
   "entries": [
     {
-      "kind": "event",
       "seq": 1,
       "timeUs": 1796650001000000,
       "lastTimeUs": 1796650001000000,
@@ -22,7 +21,6 @@
       "truncated": false
     },
     {
-      "kind": "event",
       "seq": 2,
       "timeUs": 1796650004200000,
       "lastTimeUs": 1796650004200000,
@@ -34,7 +32,6 @@
       "truncated": false
     },
     {
-      "kind": "event",
       "seq": 3,
       "timeUs": 1796650006300000,
       "lastTimeUs": 1796650006300000,

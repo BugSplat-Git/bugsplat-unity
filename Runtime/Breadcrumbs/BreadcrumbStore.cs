@@ -10,9 +10,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
     // CaptureBreadcrumbs turns it on.
     internal static class BreadcrumbStore
     {
-        internal const int BreadcrumbLane = 0;
-        internal const int LogLane = 1;
-        internal const string LogCategory = "unity";
+        internal const string LogCategory = "log";
         internal const string ErrorCategory = "error";
 
         private static readonly object createGate = new object();
@@ -106,15 +104,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            if (beforeAdd != null && !Filter(false, ref message, ref category, level, ref data))
+            if (beforeAdd != null && !Filter(ref message, ref category, level, ref data))
             {
                 return;
             }
 
-            Write(BreadcrumbLane, (byte)level, category, message, data, started);
+            Write((byte)level, category, message, data, started);
         }
 
-        public static void AddLogLine(string message, LogType type)
+        public static void AddLogMessage(string message, LogType type)
         {
             var started = epoch;
             if (!enabled || !captureLogs || writing)
@@ -130,15 +128,15 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             var category = LogCategory;
             IReadOnlyDictionary<string, string> data = null;
-            if (beforeAdd != null && !Filter(true, ref message, ref category, level, ref data))
+            if (beforeAdd != null && !Filter(ref message, ref category, level, ref data))
             {
                 return;
             }
 
-            Write(LogLane, (byte)level, category, message, data, started);
+            Write((byte)level, category, message, data, started);
         }
 
-        private static bool Filter(bool isLogLine, ref string message, ref string category, BugSplatBreadcrumbLevel level,
+        private static bool Filter(ref string message, ref string category, BugSplatBreadcrumbLevel level,
             ref IReadOnlyDictionary<string, string> data)
         {
             var filter = beforeAdd;
@@ -147,7 +145,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return true;
             }
 
-            var entry = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data, IsLogLine = isLogLine };
+            var entry = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data };
             writing = true;
             try
             {
@@ -183,7 +181,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         }
 
         // A Unity log message for an exception reads "Type: message". Only the type is kept: the rest is log text, which
-        // CaptureLogMessages and a BeforeAdd that checks IsLogLine must be able to leave out.
+        // CaptureLogMessages and a BeforeAdd that checks for category "log" must be able to leave out.
         public static void AddReport(string logMessage)
         {
             // Checked here too, so that nothing is parsed or allocated while either is off.
@@ -236,7 +234,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             }
         }
 
-        private static void Write(int lane, byte level, string category, string message, IReadOnlyDictionary<string, string> data, int started)
+        private static void Write(byte level, string category, string message, IReadOnlyDictionary<string, string> data, int started)
         {
             var target = EnsureBuffer();
             if (target == null)
@@ -247,7 +245,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             writing = true;
             try
             {
-                target.Add(lane, level, category, message ?? string.Empty, data, true, started);
+                target.Add(0, level, category, message ?? string.Empty, data, true, started);
             }
             finally
             {

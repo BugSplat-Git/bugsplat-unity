@@ -38,11 +38,9 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             }
         }
 
-        BreadcrumbBuffer Buffer(int breadcrumbs = 8, int logs = 8, int size = 256)
+        BreadcrumbBuffer Buffer(int slots = 16, int size = 256)
         {
-            return new BreadcrumbBuffer(
-                new[] { new Bsb1Lane(Bsb1.KindBreadcrumbs, breadcrumbs, size), new Bsb1Lane(Bsb1.KindLogs, logs, size) },
-                T0, Guid.NewGuid(), "unity", "1.2.3", () => now);
+            return new BreadcrumbBuffer(new[] { new Bsb1Lane(Bsb1.KindBreadcrumbs, slots, size) }, T0, Guid.NewGuid(), "unity", "1.2.3", () => now);
         }
 
         static byte[] Raw(BreadcrumbBuffer buffer)
@@ -58,7 +56,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var sut = new BreadcrumbBuffer(Bsb1.DefaultLanes, T0, Guid.NewGuid(), "unity", "1.2.3", () => T0);
 
             Assert.AreEqual(0, sut.Pointer.ToInt64() % 64);
-            Assert.AreEqual(786624, sut.Size);
+            Assert.AreEqual(524480, sut.Size);
             var result = Bsb1Reader.Read(Raw(sut));
             Assert.True(result.Valid);
             Assert.AreEqual("unity", result.Sdk);
@@ -148,14 +146,14 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             for (var frame = 0; frame < 500; frame++)
             {
                 now = T0 + frame * 16000L;
-                sut.Add(1, Warning, "unity", "Shader not found", null, true);
+                sut.Add(0, Warning, "log", "Shader not found", null, true);
             }
 
             var entry = Bsb1Reader.Read(Raw(sut)).Entries.Single();
             Assert.AreEqual(500u, entry.Repeat);
             Assert.AreEqual(T0, entry.TimeUs);
             Assert.AreEqual(T0 + 499 * 16000L, entry.LastTimeUs);
-            Assert.AreEqual(1u, sut.Written(1));
+            Assert.AreEqual(1u, sut.Written(0));
         }
 
         [Test]
@@ -179,7 +177,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Add_ShouldStopBeforeTheSequenceWraps()
         {
-            var sut = Buffer(4, 4, 128);
+            var sut = Buffer(4, 128);
             sut.SeedWrittenForTests(0, Bsb1.MaxEntries - 1);
 
             Assert.AreEqual(BreadcrumbWrite.Added, sut.Add(0, Info, "ui", "Last", null, true));
@@ -215,8 +213,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var sut = Buffer(size: 128);
             var prefix = new string('x', 200);
 
-            sut.Add(1, Warning, "unity", prefix + " first", null, true);
-            sut.Add(1, Warning, "unity", prefix + " second", null, true);
+            sut.Add(0, Warning, "log", prefix + " first", null, true);
+            sut.Add(0, Warning, "log", prefix + " second", null, true);
 
             var entries = Bsb1Reader.Read(Raw(sut)).Entries;
             Assert.AreEqual(2, entries.Count);
@@ -250,7 +248,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void Add_ShouldKeepTheLatestEntriesWhenALaneWraps()
         {
-            var sut = Buffer(breadcrumbs: 4);
+            var sut = Buffer(slots: 4);
 
             for (var i = 1; i <= 10; i++)
             {
@@ -261,28 +259,12 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 Bsb1Reader.Read(Raw(sut)).Entries.Select(e => e.Message).ToArray());
         }
 
-        [Test]
-        public void LogSpam_ShouldNeverPushOutBreadcrumbs()
-        {
-            var sut = Buffer(breadcrumbs: 4, logs: 4);
-            sut.Add(0, Info, "navigation", "Scene loaded", null, true);
-
-            for (var i = 0; i < 10000; i++)
-            {
-                sut.Add(1, Warning, "unity", $"Spam {i}", null, true);
-            }
-
-            var result = Bsb1Reader.Read(Raw(sut));
-            Assert.AreEqual("Scene loaded", result.Events.Single().Message);
-            Assert.AreEqual(4, result.Logs.Count());
-        }
-
         // A raw copy taken while a slot is rewritten can hold the slot's old committed seq next to its new
         // contents and CRC. The CRC covers the seq, so the reader drops that slot rather than misplace it.
         [Test]
         public void Read_WhenACopyHoldsASlotsOldSeqNextToItsNewEntry_ShouldDropTheSlot()
         {
-            var sut = Buffer(breadcrumbs: 4, logs: 4);
+            var sut = Buffer(slots: 4);
             for (var i = 1; i <= 4; i++)
             {
                 sut.Add(0, Info, "default", $"Checkpoint {i}", null, true);
@@ -299,7 +281,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(1, result.InvalidSlots);
             CollectionAssert.AreEqual(
                 new[] { "Checkpoint 2", "Checkpoint 3", "Checkpoint 4" },
-                result.Events.Select(e => e.Message).ToArray());
+                result.Entries.Select(e => e.Message).ToArray());
 
             // A fold keeps the seq, so a copy taken during one can mix the old repeat count with the new CRC.
             var unfolded = Raw(sut);
@@ -309,13 +291,13 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             System.Buffer.BlockCopy(folded, slot + 4, torn, slot + 4, 4);
             result = Bsb1Reader.Read(torn);
             Assert.AreEqual(1, result.InvalidSlots);
-            Assert.AreEqual(3, result.Events.Count());
+            Assert.AreEqual(3, result.Entries.Count);
         }
 
         [Test]
         public void Add_FromManyThreads_ShouldOnlyEverLeaveValidEntriesForALockFreeReader()
         {
-            var sut = Buffer(breadcrumbs: 16, logs: 16);
+            var sut = Buffer(slots: 32);
             var stop = 0;
             var tornCopies = 0;
             var reader = Task.Run(() =>
@@ -339,7 +321,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             {
                 for (var i = 0; i < 2000; i++)
                 {
-                    sut.Add(t % 2, Info, "default", $"thread {t} entry {i}", null, true);
+                    sut.Add(0, Info, "default", $"thread {t} entry {i}", null, true);
                 }
             })).ToArray();
 
@@ -350,8 +332,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var final = Bsb1Reader.Read(sut.Snapshot());
             Assert.AreEqual(0, final.InvalidSlots);
             Assert.AreEqual(32, final.Entries.Count);
-            Assert.AreEqual(8000u, sut.Written(0));
-            Assert.AreEqual(8000u, sut.Written(1));
+            Assert.AreEqual(16000u, sut.Written(0));
             UnityEngine.Debug.Log($"Breadcrumb buffer: {tornCopies} slots were skipped as torn across the lock-free copies.");
         }
 
@@ -368,21 +349,17 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             sink.Open(sut.Size);
             sut.SetSink(sink);
             sut.Add(0, Info, "default", "After the file", null, true);
-            sut.Add(1, Warning, "unity", "Repeated", null, true);
-            sut.Add(1, Warning, "unity", "Repeated", null, true);
+            sut.Add(0, Warning, "log", "Repeated", null, true);
+            sut.Add(0, Warning, "log", "Repeated", null, true);
 
             Assert.True(sink.Mapped);
             var onDisk = ReadShared(path);
             Assert.AreEqual(sut.Size, onDisk.Length);
             var result = Bsb1Reader.Read(onDisk);
             CollectionAssert.AreEqual(new[] { "Before the file", "After the file", "Repeated" }, result.Entries.Select(e => e.Message).ToArray());
-            Assert.AreEqual(2u, result.Logs.Single().Repeat);
+            Assert.AreEqual(2u, result.LogMessages.Single().Repeat);
             Assert.AreEqual(0, result.InvalidSlots);
-            for (var lane = 0; lane < 2; lane++)
-            {
-                var offset = Bsb1.HeaderSize + lane * Bsb1.LaneEntrySize + Bsb1.LaneWrittenOffset;
-                Assert.AreEqual((int)sut.Written(lane), BitConverter.ToInt32(onDisk, offset), $"lane {lane}'s written count");
-            }
+            Assert.AreEqual((int)sut.Written(0), BitConverter.ToInt32(onDisk, Bsb1.HeaderSize + Bsb1.LaneWrittenOffset), "the written count");
         }
 
         [Test]
@@ -446,7 +423,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void StoreWithNoFilter_ShouldNotAllocateForBreadcrumbsOrLogLines()
+        public void StoreWithNoFilter_ShouldNotAllocateForBreadcrumbsOrLogMessages()
         {
             BreadcrumbStore.ResetForTests();
             new BreadcrumbSettings { Enabled = true }.Apply();
@@ -456,8 +433,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 {
                     BugSplatBreadcrumbs.Add("Clicked Play");
                     BugSplatBreadcrumbs.Add("Opened map", "ui", BugSplatBreadcrumbLevel.Info);
-                    BreadcrumbStore.AddLogLine("Texture has no mipmaps", UnityEngine.LogType.Warning);
-                    BreadcrumbStore.AddLogLine("Shader not found", UnityEngine.LogType.Error);
+                    BreadcrumbStore.AddLogMessage("Texture has no mipmaps", UnityEngine.LogType.Warning);
+                    BreadcrumbStore.AddLogMessage("Shader not found", UnityEngine.LogType.Error);
                 };
                 add();
 
@@ -505,7 +482,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 BugSplatBreadcrumbs.Add("After");
 
                 var expected = startsAgain ? new[] { "Before", "After" } : new[] { "Before" };
-                CollectionAssert.AreEqual(expected, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Events.Select(e => e.Message).ToArray());
+                CollectionAssert.AreEqual(expected, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Entries.Select(e => e.Message).ToArray());
             }
             finally
             {
@@ -541,7 +518,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 sut.Add(0, Info, "navigation", "Scene loaded", data, true);
                 sut.Add(0, Info, "navigation", "Scene loaded", data, true);
                 sut.Add(0, Info, "ui", "Clicked Play", null, true);
-                sut.Add(1, Warning, "unity", "Texture has no mipmaps", null, true);
+                sut.Add(0, Warning, "log", "Texture has no mipmaps", null, true);
             };
             add();
 
@@ -552,8 +529,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         public void Add_Cost_ShouldBeAMemoryCopyEvenWithAFileSink()
         {
             const int calls = 20000;
-            var memory = Buffer(breadcrumbs: 128, logs: 256, size: 2048);
-            var mapped = Buffer(breadcrumbs: 128, logs: 256, size: 2048);
+            var memory = Buffer(slots: 256, size: 2048);
+            var mapped = Buffer(slots: 256, size: 2048);
             var sink = new BreadcrumbFileSink(Path.Combine(directory, "mapped.bsb"));
             sink.Open(mapped.Size);
             mapped.SetSink(sink);
@@ -571,13 +548,13 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         {
             for (var i = 0; i < 1000; i++)
             {
-                buffer.Add(i % 2, Info, "default", i % 2 == 0 ? "Warm up A" : "Warm up B", null, false);
+                buffer.Add(0, Info, "default", i % 2 == 0 ? "Warm up A" : "Warm up B", null, false);
             }
 
             var watch = Stopwatch.StartNew();
             for (var i = 0; i < calls; i++)
             {
-                buffer.Add(i % 2, Info, "default", "A breadcrumb of an ordinary length, about sixty bytes", null, false);
+                buffer.Add(0, Info, "default", "A breadcrumb of an ordinary length, about sixty bytes", null, false);
             }
 
             return watch.Elapsed.TotalMilliseconds * 1e6 / calls;
@@ -589,11 +566,11 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var slot = new byte[2048];
             using (var file = new FileStream(Path.Combine(directory, "written.bsb"), FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
             {
-                file.SetLength(786624);
+                file.SetLength(524480);
                 var watch = Stopwatch.StartNew();
                 for (var i = 0; i < calls; i++)
                 {
-                    file.Seek(192 + (i % 128) * 2048, SeekOrigin.Begin);
+                    file.Seek(192 + (i % 256) * 2048, SeekOrigin.Begin);
                     file.Write(slot, 0, slot.Length);
                     file.Flush();
                 }
