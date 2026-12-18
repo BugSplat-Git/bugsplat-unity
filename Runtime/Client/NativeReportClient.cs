@@ -59,7 +59,7 @@ namespace BugSplatUnity.Runtime.Client
 			return minidumpClient.Post(minidumpFileInfo, options);
 		}
 
-		public Task<HttpResponseMessage> PostFeedback(string title, string description, IReportPostOptions options = null)
+		public Task<HttpResponseMessage> PostFeedback(string group, string description, IReportPostOptions options = null)
 		{
 			// Attachments and per-post metadata are resolved on the caller's thread (they read
 			// Unity-owned state); the blocking upload runs on the pool.
@@ -74,7 +74,7 @@ namespace BugSplatUnity.Runtime.Client
 						try
 						{
 							overrides.Apply();
-							return ToResponse(NativeCrashReporter.PostFeedback(title, description, attachments));
+							return ToResponse(NativeCrashReporter.PostFeedback(group, description, attachments));
 						}
 						finally
 						{

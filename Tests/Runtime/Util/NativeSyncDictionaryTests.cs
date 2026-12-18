@@ -4,6 +4,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 
 namespace BugSplatUnity.RuntimeTests.Util
@@ -326,5 +327,22 @@ namespace BugSplatUnity.RuntimeTests.Util
             Assert.Contains("a", keys);
             Assert.Contains("b", keys);
         }
+
+#if !UNITY_WEBGL
+        // WebGL players keep attributes in their own repository, which has no native reporter to sync.
+        [Test]
+        public void BugSplat_ShouldSyncAttributeRemovalsToTheNativeReporter()
+        {
+            var sut = new BugSplat("database", "application", "version", false, false);
+            var dict = (NativeSyncDictionary<string, string>)sut.Attributes;
+            var onRemove = (Delegate)typeof(NativeSyncDictionary<string, string>)
+                .GetField("_onRemove", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(dict);
+
+            Assert.IsNotNull(onRemove);
+            Assert.AreSame(sut, onRemove.Target);
+            Assert.AreEqual(nameof(BugSplat.RemoveNativeAttribute), onRemove.Method.Name);
+        }
+#endif
     }
 }

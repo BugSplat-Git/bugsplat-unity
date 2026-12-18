@@ -2,7 +2,7 @@
 
 # 🚚 Migrating from 4.x (and from the 5.0 pre-releases)
 
-Version 6.0.0 replaces the per-platform native plugins — bugsplat-windows on Windows, bugsplat-apple on macOS and iOS, bugsplat-android on Android — with one C# binding over [bugsplat-native](native.md). The public surface you call from game code (`BugSplat`, `Post`, `PostFeedback`, `Attributes`, `Attachments`, `AttachNativeLogFile`) is unchanged; the options and a few platform-specific calls are not. BugSplat also starts differently: see [Initialization](#initialization).
+Version 6.0.0 replaces the per-platform native plugins — bugsplat-windows on Windows, bugsplat-apple on macOS and iOS, bugsplat-android on Android — with one C# binding over [bugsplat-native](native.md). The public surface you call from game code (`BugSplat`, `Post`, `PostFeedback`, `Attributes`, `Attachments`, `AttachNativeLogFile`) is unchanged, except that `PostFeedback`'s first parameter is now named `group`, which matters only if you pass it by name. The options and a few platform-specific calls changed too. BugSplat also starts differently: see [Initialization](#initialization).
 
 ## Options asset
 
@@ -30,7 +30,7 @@ Open every `BugSplatOptions` asset once after upgrading. Unity keeps the fields 
 - **Windows** ships `BugSplatMonitor.exe`, `BugSplatReporter.exe`, `BugSplatWer.dll` and `theme/` next to the executable. `BugSplatRc.dll` is gone. The WER registry value still names `BugSplatWer.dll`.
 - **macOS** ships `Contents/Helpers/BugSplatMonitor`, `BugSplatReporter.app` and `theme/`; sign them with the app. The `BugSplat-macOS.dylib` and `bugsplat-logo.png` are gone.
 - **Linux** gains native crash reporting: `BugSplatMonitor`, `BugSplatReporter` and `theme/` next to the player.
-- **Android** ships `libbugsplat.so` and `libBugSplatMonitor.so` instead of the `bugsplat-android` AAR; there is no Java API to call.
+- **Android** ships `libbugsplat.so` and `libBugSplatMonitor.so` instead of the `bugsplat-android` AAR; there is no Java API to call. Both libraries are built for `arm64-v8a` and `x86_64` only, so native crash reports need an IL2CPP player built for ARM64. A player running as ARMv7, which includes every Android player built with Mono, reports C# exceptions and feedback only.
 - **iOS** links `libbugsplat.a` instead of `BugSplat.xcframework`.
 - Symbols for macOS, Linux, iOS and Android are uploaded as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`); Windows keeps PDBs.
 

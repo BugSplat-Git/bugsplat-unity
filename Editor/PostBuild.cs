@@ -43,6 +43,8 @@ namespace BugSplatUnity.Editor
 		static readonly string[] WindowsRuntimeFiles = { "BugSplatMonitor.exe", "BugSplatReporter.exe", "theme" };
 		static readonly string[] MacRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter.app", "theme" };
 		static readonly string[] LinuxRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter", "theme" };
+		// The reporter shows the product name as text without them, so they are copied when present.
+		static readonly string[] LinuxLogoFiles = { "bugsplat-logo.png", "bugsplat-logo-dark.png" };
 
 		internal static string GetSymUploaderName() =>
 			GetCliTarget(Application.platform, RuntimeInformation.OSArchitecture);
@@ -89,7 +91,16 @@ namespace BugSplatUnity.Editor
 				PostProcessIos(pathToBuiltProject, options);
 #elif UNITY_ANDROID
 			if (target == BuildTarget.Android)
+			{
+				if (options.UseNativeCrashReporting && ShouldWarnAndroidArmv7(
+					PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android),
+					PlayerSettings.Android.targetArchitectures))
+				{
+					Debug.LogWarning(AndroidArmv7Message);
+				}
+
 				UploadSymbolsAndroid(pathToBuiltProject, options);
+			}
 #endif
 			if (IsWindowsTarget(target))
 			{
@@ -188,6 +199,26 @@ namespace BugSplatUnity.Editor
 			return complete;
 		}
 
+		/// <summary>Copies each file that exists in sourceDir into destinationDir. Returns false when any is missing.</summary>
+		internal static bool CopyFilesThatExist(string sourceDir, string[] files, string destinationDir)
+		{
+			var all = true;
+			foreach (var name in files)
+			{
+				var source = Path.Combine(sourceDir, name);
+				if (File.Exists(source))
+				{
+					File.Copy(source, Path.Combine(destinationDir, name), true);
+				}
+				else
+				{
+					all = false;
+				}
+			}
+
+			return all;
+		}
+
 		private static void CopyDirectory(string source, string destination)
 		{
 			Directory.CreateDirectory(destination);
@@ -239,6 +270,15 @@ namespace BugSplatUnity.Editor
 
 		internal static bool ShouldWarnCopyPdbFilesOff(BuildTarget target, BugSplatOptions options, bool copyPdbFiles) =>
 			IsWindowsTarget(target) && options != null && options.UploadDebugSymbolsForWindows && !copyPdbFiles;
+
+		internal const string AndroidArmv7Message =
+			"BugSplat: this Android build includes a 32-bit ARM (ARMv7) player. BugSplat ships native crash reporting for ARM64 and x86_64 only, " +
+			"so a player running as ARMv7, which includes every player built with Mono, reports C# exceptions and feedback only. " +
+			"For native crash reports, set Scripting Backend to IL2CPP and Target Architectures to ARM64 in Player Settings > Other Settings.";
+
+		// Mono builds Android players for ARMv7 only; IL2CPP builds what Target Architectures lists.
+		internal static bool ShouldWarnAndroidArmv7(ScriptingImplementation backend, AndroidArchitecture architectures) =>
+			backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0;
 
 		private static string FindWindowsLineNumberMappings(string pathToBuiltProject, string overridePath)
 		{
@@ -377,7 +417,12 @@ namespace BugSplatUnity.Editor
 			if (options.UseNativeCrashReporting &&
 				CopyRuntime("Linux", "x86_64", LinuxRuntimeFiles, buildDir, "Linux x86_64"))
 			{
-				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter and theme/ with your game.");
+				var supportDir = Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64");
+				if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
+				{
+					Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog shows the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
+				}
+				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter, theme/ and the two bugsplat-logo PNGs with your game.");
 			}
 
 			if (!options.UploadDebugSymbolsForLinux)

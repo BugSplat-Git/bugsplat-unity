@@ -180,10 +180,9 @@ namespace BugSplatUnity.Runtime.Client
 		public bool UploadDebugSymbolsForAndroid;
 
 		[Header("Xbox")]
-		// TODO(#255): bugsplat-native has no Xbox build, and the Xbox add-on's GDKX BugSplat.dll exports the
-		// bugsplat-windows BugSplat_* API, which nothing calls any more. Until one of them changes, Xbox players
-		// report managed exceptions only and this option has no effect.
-		[Tooltip("Use native crash reporting for Xbox (GDK) builds. On by default. Requires the BugSplat Xbox add-on, available to verified Xbox developers from the Gaming Consoles tab of your database's Integrations page in BugSplat; without it the player logs a warning and reports managed exceptions only.")]
+		// Native crash reporting on Xbox is not wired up in this version yet. Xbox players report
+		// managed exceptions only, and this option has no effect until it is.
+		[Tooltip("Use native crash reporting for Xbox (GDK) builds. On by default. Not available in this version yet: Xbox players report managed exceptions only, and this option has no effect.")]
 		public bool UseNativeCrashReportingForXbox = true;
 
 		[Tooltip("Upload .pdb, .exe and .dll symbols to BugSplat for Xbox builds. On by default, as on Windows: Xbox crashes don't symbolicate without them, and Unity's public symbol server doesn't have the Xbox player's symbols. Done by the BugSplat Xbox add-on's build step, with the same symbol upload credentials as the other platforms.")]

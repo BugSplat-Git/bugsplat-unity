@@ -62,6 +62,14 @@ namespace BugSplatUnity.Runtime.Native
 		/// <summary>Why the last Initialize failed, for the log and for tests.</summary>
 		public static string LastError { get; private set; } = string.Empty;
 
+		/// <summary>True when the library failed to load because this is a 32-bit ARM Android player, which bugsplat-native does not ship for.</summary>
+		public static bool Unsupported32BitArm { get; private set; }
+
+		internal static string LibraryLoadFailure(bool unsupported32BitArm, string detail) =>
+			unsupported32BitArm
+				? "native crash reports are not available for 32-bit ARM players. C# exceptions and feedback are still reported."
+				: $"the bugsplat native library could not be loaded ({detail}). It ships in Runtime/Plugins/<platform> of com.bugsplat.sdk; run Tools~/fetch-native-runtime to populate it.";
+
 		/// <summary>
 		/// Starts bugsplat-native for this process. Returns false, with LastError set, when the
 		/// platform has no native library, when bugsplat_init refuses (BugSplatMonitor or
@@ -185,7 +193,10 @@ namespace BugSplatUnity.Runtime.Native
 			}
 			catch (DllNotFoundException ex)
 			{
-				LastError = $"the bugsplat native library could not be loaded ({ex.Message}). It ships in Runtime/Plugins/<platform> of com.bugsplat.sdk; run Tools~/fetch-native-runtime to populate it.";
+#if UNITY_ANDROID
+				Unsupported32BitArm = IntPtr.Size == 4;
+#endif
+				LastError = LibraryLoadFailure(Unsupported32BitArm, ex.Message);
 				return false;
 			}
 			catch (EntryPointNotFoundException ex)
@@ -456,7 +467,7 @@ namespace BugSplatUnity.Runtime.Native
 		}
 
 		/// <summary>Posts user feedback (crash type 36). Blocks until uploaded; call off the main thread.</summary>
-		public static NativeUploadResult PostFeedback(string title, string description, IReadOnlyList<string> attachments)
+		public static NativeUploadResult PostFeedback(string group, string description, IReadOnlyList<string> attachments)
 		{
 #if BUGSPLAT_NATIVE_SUPPORTED
 			if (!IsInitialized) return new NativeUploadResult { Result = BugSplatNative.Result.NotInitialized };
@@ -479,7 +490,7 @@ namespace BugSplatUnity.Runtime.Native
 				}
 
 				var result = BugSplatNative.UploadResult.Create();
-				var rc = (BugSplatNative.Result)BugSplatNative.bugsplat_post_feedback(title ?? string.Empty, description ?? string.Empty, array, (UIntPtr)count, ref result);
+				var rc = (BugSplatNative.Result)BugSplatNative.bugsplat_post_feedback(group ?? string.Empty, description ?? string.Empty, array, (UIntPtr)count, ref result);
 				return Take(rc, ref result);
 			}
 			catch (Exception ex)

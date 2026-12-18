@@ -114,7 +114,7 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_report_add_frame(IntPtr r, int thread, [MarshalAs(UnmanagedType.LPUTF8Str)] string function, [MarshalAs(UnmanagedType.LPUTF8Str)] string file, int line, [MarshalAs(UnmanagedType.LPUTF8Str)] string module, ulong address);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_report_add_attachment(IntPtr r, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_report_post(IntPtr r, ref UploadResult result);
-		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_post_feedback([MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string description, IntPtr attachments, UIntPtr count, ref UploadResult result);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_post_feedback([MarshalAs(UnmanagedType.LPUTF8Str)] string group, [MarshalAs(UnmanagedType.LPUTF8Str)] string description, IntPtr attachments, UIntPtr count, ref UploadResult result);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_post_pending_reports_async();
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_upload_result_free(ref UploadResult result);
 

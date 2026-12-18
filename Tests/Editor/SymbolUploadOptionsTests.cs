@@ -85,6 +85,24 @@ namespace BugSplatUnity.EditorTests
 			Assert.IsFalse(BuildPostprocessors.ShouldWarnCopyPdbFilesOff(BuildTarget.StandaloneWindows64, options, false));
 		}
 
+		[Test]
+		public void ShouldWarnAndroidArmv7_ShouldNotWarnForIl2CppArm64Only()
+		{
+			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.IL2CPP, AndroidArchitecture.ARM64));
+		}
+
+		[Test]
+		public void ShouldWarnAndroidArmv7_ShouldWarnForIl2CppWithArmv7()
+		{
+			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.IL2CPP, AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64));
+		}
+
+		[Test]
+		public void ShouldWarnAndroidArmv7_ShouldWarnForMono()
+		{
+			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.Mono2x, AndroidArchitecture.ARM64));
+		}
+
 		[TestCase(RuntimePlatform.WindowsEditor, Architecture.X64, SymbolUploadRelease.Windows)]
 		[TestCase(RuntimePlatform.WindowsEditor, Architecture.Arm64, SymbolUploadRelease.Windows)]
 		[TestCase(RuntimePlatform.OSXEditor, Architecture.Arm64, SymbolUploadRelease.MacOS)]
@@ -119,6 +137,7 @@ namespace BugSplatUnity.EditorTests
 			var script = BuildPostprocessors.GetIosUploadScript("fred", "My Game", "1.2.3", ".bugsplat/credentials/fred.sh");
 
 			StringAssert.Contains("--files \"**/*.dSYM\" \\\n    --directory \"${BUILT_PRODUCTS_DIR}\" \\\n    --dump-syms\n", script);
+			Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(script, "\\s--dump-syms\\s").Count, "only the dSYM upload passes --dump-syms");
 			StringAssert.EndsWith(
 				$"--files \"{BuildPostprocessors.IosLineNumberMappingsName}\" \\\n        --directory \"${{PROJECT_DIR}}\"\nfi", script);
 		}

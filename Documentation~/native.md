@@ -22,7 +22,7 @@ Version 6.0 of `com.bugsplat.sdk` is a C# binding over [bugsplat-native](https:/
 |---|---|---|
 | Windows | `<Game>_Data/Plugins/x86_64/BugSplat.dll` | `BugSplatMonitor.exe`, `BugSplatReporter.exe`, `theme/` next to `<Game>.exe`; `BugSplatWer.dll` next to `BugSplat.dll` |
 | macOS | `<Game>.app/Contents/PlugIns/libbugsplat.dylib` | `Contents/Helpers/BugSplatMonitor`, `BugSplatReporter.app`, `theme/` |
-| Linux | `<Game>_Data/Plugins/x86_64/libbugsplat.so` | `BugSplatMonitor`, `BugSplatReporter`, `theme/` next to `<Game>.x86_64` |
+| Linux | `<Game>_Data/Plugins/x86_64/libbugsplat.so` | `BugSplatMonitor`, `BugSplatReporter`, `theme/`, `bugsplat-logo.png`, `bugsplat-logo-dark.png` next to `<Game>.x86_64` |
 | Android | `lib/<abi>/libbugsplat.so`, `libBugSplatMonitor.so` in the APK | none |
 | iOS | linked into `UnityFramework` | none |
 

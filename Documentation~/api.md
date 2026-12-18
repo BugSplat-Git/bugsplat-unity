@@ -89,7 +89,7 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | UploadDebugSymbolsForLinux | Upload the player's `.so` and `.debug` files as Breakpad `.sym` files for Linux builds |
 | UploadDebugSymbolsForIos | Add an Xcode build phase that uploads dSYMs as Breakpad `.sym` files |
 | UploadDebugSymbolsForAndroid | Upload the `.so` files from Unity's `symbols.zip` as Breakpad `.sym` files |
-| UseNativeCrashReportingForXbox | Native crash reporting for Xbox (GDK) builds through the BugSplat Xbox add-on. `true` by default. Not yet wired to bugsplat-native, so Xbox players report managed exceptions only |
+| UseNativeCrashReportingForXbox | Native crash reporting for Xbox (GDK) builds. `true` by default. Not available in this version yet: Xbox players report managed exceptions only, and this option has no effect |
 | UploadDebugSymbolsForXbox | Have the BugSplat Xbox add-on upload the build's `.pdb`, `.exe` and `.dll` files. `true` by default |
 | CaptureWebAssemblyCrashes | Report WebAssembly traps and aborts on WebGL from JavaScript, including ones before BugSplat initializes. On by default. Off also leaves `BugSplatWebGL.jspre` out of the build. See [WebGL](webgl.md) |
 | UploadDebugSymbolsForWebGL | Upload the function-name map, the WebAssembly source map and `LineNumberMappings-webgl.json` for WebGL builds, and set the build flags they need for the duration of each build. `false` by default. See [WebGL](webgl.md) |
