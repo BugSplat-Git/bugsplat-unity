@@ -432,7 +432,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
-        public void BeforeAdd_ThatThrows_ShouldDropTheBreadcrumb()
+        public void BeforeAdd_ThatThrowsForALogMessage_ShouldDropOnlyThatMessage()
         {
             BugSplatBreadcrumbs.BeforeAdd = entry => entry.Category == "log" ? throw new InvalidOperationException("filter bug") : true;
 
