@@ -11,6 +11,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -258,6 +260,34 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             Assert.False(BreadcrumbStore.Enabled);
             Assert.IsEmpty(rings.Entries);
+        }
+
+        [Test]
+        public void Add_HeldInBeforeAddWhileCaptureStops_ShouldNotBeWritten()
+        {
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            BugSplatBreadcrumbs.BeforeAdd = entry =>
+            {
+                if (entry.Message == "Held")
+                {
+                    held.Set();
+                    release.Wait(5000);
+                }
+
+                return true;
+            };
+
+            BugSplatBreadcrumbs.Add("Before");
+            var worker = Task.Run(() => BugSplatBreadcrumbs.Add("Held"));
+            Assert.True(held.Wait(5000));
+
+            // As Shutdown does.
+            BreadcrumbStore.Disable();
+            release.Set();
+            Assert.True(worker.Wait(5000));
+
+            CollectionAssert.AreEqual(new[] { "Before" }, Messages());
         }
 
         [Test]
