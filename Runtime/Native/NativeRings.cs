@@ -61,6 +61,13 @@ namespace BugSplatUnity.Runtime.Native
 		// chance the library has them, since bugsplat-native keeps what is added before it starts.
 		public static void Started(bool running, bool breadcrumbsWanted)
 		{
+			// bugsplat-native runs until the process ends, so a client created later without it must
+			// not turn breadcrumbs and replay off for the client that started it.
+			if (nativeRunning)
+			{
+				return;
+			}
+
 			var rings = Rings;
 			nativeRunning = running && rings != null;
 			if (!nativeRunning)

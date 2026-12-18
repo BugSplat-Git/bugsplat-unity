@@ -571,6 +571,19 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void ClientWithoutNativeCrashReporting_AfterNativeStarted_ShouldLeaveBreadcrumbsAndReplayOn()
+        {
+            var sut = new BugSplat("database", "application", "version", useNativeCrashReporting: false);
+
+            BugSplatBreadcrumbs.Add("Still captured");
+
+            Assert.False(sut.NativeCrashReportingEnabled);
+            Assert.True(NativeRings.BreadcrumbsOn);
+            Assert.True(NativeRings.ReplayCapable);
+            Assert.AreEqual("Still captured", Single().Message);
+        }
+
+        [Test]
         public void Add_BeforeInitialize_ShouldBeIgnored()
         {
             BreadcrumbStore.ResetForTests();
@@ -623,6 +636,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         [Test]
         public void CreateFromOptions_InTheEditor_ShouldLeaveBreadcrumbsOffAndTheirBufferEmpty()
         {
+            NativeRings.ResetForTests(rings);
             var sut = BugSplat.CreateFromOptions(options);
             BugSplatBreadcrumbs.Add("Not kept");
 
