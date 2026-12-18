@@ -2,7 +2,7 @@
 
 # 🚚 Migrating from 4.x (and from the 5.0 pre-releases)
 
-Version 6.0.0 replaces the per-platform native plugins — bugsplat-windows on Windows, bugsplat-apple on macOS and iOS, bugsplat-android on Android — with one C# binding over [bugsplat-native](native.md). The public surface you call from game code (`BugSplat`, `Post`, `PostFeedback`, `Attributes`, `Attachments`, `AttachNativeLogFile`) is unchanged; the options and a few platform-specific calls are not. BugSplat also starts differently: see [Initialization](#initialization).
+Version 6.0.0 replaces the per-platform native plugins — bugsplat-windows on Windows, bugsplat-apple on macOS and iOS, bugsplat-android on Android — with one C# binding over [bugsplat-native](native.md). The public surface you call from game code (`BugSplat`, `Post`, `PostFeedback`, `Attributes`, `Attachments`, `AttachNativeLogFile`) is unchanged, except that `PostFeedback`'s first parameter is now named `group`, which matters only if you pass it by name. The options and a few platform-specific calls changed too. BugSplat also starts differently: see [Initialization](#initialization).
 
 ## Options asset
 
