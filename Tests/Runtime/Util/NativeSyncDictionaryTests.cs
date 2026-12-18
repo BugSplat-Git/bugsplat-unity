@@ -328,6 +328,8 @@ namespace BugSplatUnity.RuntimeTests.Util
             Assert.Contains("b", keys);
         }
 
+#if !UNITY_WEBGL
+        // WebGL players keep attributes in their own repository, which has no native reporter to sync.
         [Test]
         public void BugSplat_ShouldSyncAttributeRemovalsToTheNativeReporter()
         {
@@ -341,5 +343,6 @@ namespace BugSplatUnity.RuntimeTests.Util
             Assert.AreSame(sut, onRemove.Target);
             Assert.AreEqual(nameof(BugSplat.RemoveNativeAttribute), onRemove.Method.Name);
         }
+#endif
     }
 }
