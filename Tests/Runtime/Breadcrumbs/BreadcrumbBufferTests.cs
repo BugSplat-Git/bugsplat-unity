@@ -273,7 +273,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             }
 
             var result = Bsb1Reader.Read(Raw(sut));
-            Assert.AreEqual("Scene loaded", result.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Scene loaded", result.Events.Single().Message);
             Assert.AreEqual(4, result.Logs.Count());
         }
 
@@ -299,7 +299,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(1, result.InvalidSlots);
             CollectionAssert.AreEqual(
                 new[] { "Checkpoint 2", "Checkpoint 3", "Checkpoint 4" },
-                result.Breadcrumbs.Select(e => e.Message).ToArray());
+                result.Events.Select(e => e.Message).ToArray());
 
             // A fold keeps the seq, so a copy taken during one can mix the old repeat count with the new CRC.
             var unfolded = Raw(sut);
@@ -309,7 +309,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             System.Buffer.BlockCopy(folded, slot + 4, torn, slot + 4, 4);
             result = Bsb1Reader.Read(torn);
             Assert.AreEqual(1, result.InvalidSlots);
-            Assert.AreEqual(3, result.Breadcrumbs.Count());
+            Assert.AreEqual(3, result.Events.Count());
         }
 
         [Test]
@@ -505,7 +505,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 BugSplatBreadcrumbs.Add("After");
 
                 var expected = startsAgain ? new[] { "Before", "After" } : new[] { "Before" };
-                CollectionAssert.AreEqual(expected, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray());
+                CollectionAssert.AreEqual(expected, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Events.Select(e => e.Message).ToArray());
             }
             finally
             {

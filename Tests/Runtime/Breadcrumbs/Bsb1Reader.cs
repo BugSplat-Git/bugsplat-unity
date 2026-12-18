@@ -32,7 +32,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         public int SkippedLanes;
         public List<Bsb1Entry> Entries = new List<Bsb1Entry>();
 
-        public IEnumerable<Bsb1Entry> Breadcrumbs => Entries.Where(e => e.Kind == "breadcrumb");
+        public IEnumerable<Bsb1Entry> Events => Entries.Where(e => e.Kind == "event");
         public IEnumerable<Bsb1Entry> Logs => Entries.Where(e => e.Kind == "log");
     }
 
@@ -113,7 +113,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                     var category = Encoding.UTF8.GetString(blob, s + 40, categoryLength);
                     result.Entries.Add(new Bsb1Entry
                     {
-                        Kind = kind == 1 ? "breadcrumb" : "log",
+                        Kind = kind == 1 ? "event" : "log",
                         Seq = seq / 2,
                         TimeUs = BitConverter.ToInt64(blob, s + 8),
                         LastTimeUs = BitConverter.ToInt64(blob, s + 16),
@@ -129,7 +129,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             result.Entries = result.Entries
                 .OrderBy(e => e.TimeUs)
-                .ThenBy(e => e.Kind == "breadcrumb" ? 0 : 1)
+                .ThenBy(e => e.Kind == "event" ? 0 : 1)
                 .ThenBy(e => e.Seq)
                 .ToList();
             return result;

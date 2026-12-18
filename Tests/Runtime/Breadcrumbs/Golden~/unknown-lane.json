@@ -8,7 +8,7 @@
   "skippedLanes": 1,
   "entries": [
     {
-      "kind": "breadcrumb",
+      "kind": "event",
       "seq": 1,
       "timeUs": 1796650001000000,
       "lastTimeUs": 1796650001000000,

@@ -138,25 +138,15 @@ Two things are worth knowing about the timing. The runtime raises this event onl
 
 > **Experimental:** the breadcrumbs API and file format may change in a later release. Breadcrumbs are off by default.
 
-Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
+Breadcrumbs are a timeline of the moments before a crash. Each entry is either an event, recorded by BugSplat or by your code, or a log message copied from Unity's log. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
 
 > **Privacy:** breadcrumbs can contain personal data. Unity log warnings and errors, from your code and from the packages you use, go with every report unless you turn off **Capture Log Messages**. `BugSplatBreadcrumbs.BeforeAdd`, shown below, can remove private text.
 
 Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached, and their memory isn't allocated. A `BugSplat` constructed in code doesn't capture or attach breadcrumbs. Every client in the process shares the breadcrumbs, and the one from `BugSplat.Initialize` decides whether they are on and what is captured.
 
-Add your own from any thread:
+With **Capture Breadcrumbs** on, BugSplat records these events for you. Each has a checkbox on your `BugSplatOptions` asset:
 
-```cs
-BugSplatBreadcrumbs.Add("Opened inventory");
-BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Info,
-    new Dictionary<string, string> { { "sku", "gems_100" } });
-```
-
-Each breadcrumb has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. `BugSplatBreadcrumbs.Add` does nothing while breadcrumbs are off, which includes the time before BugSplat initializes, so the calls can stay in your code. When the same breadcrumb is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
-
-With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
-
-| Option | Breadcrumbs |
+| Option | Events |
 | --- | --- |
 | **Breadcrumbs For Scene Changes** | Scene loaded, scene unloaded, active scene changed |
 | **Breadcrumbs For Lifecycle** | Focus gained and lost, paused and resumed, quitting |
@@ -166,9 +156,19 @@ With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each h
 | **Breadcrumbs For Reachability** | Network reachability changes |
 | **Breadcrumbs For Reports** | Each C# exception report BugSplat sends: the exception's type, and its message too if your code sent it with `Post` |
 
-Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. With **Capture Log Messages** off, your breadcrumbs and the automatic ones are still kept.
+BugSplat also copies messages from Unity's log, from your code and from the packages you use. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. Log messages are kept apart from events, so log spam never pushes events out. With **Capture Log Messages** off, events are still kept.
 
-To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread:
+For steps your log doesn't contain, add your own events from any thread:
+
+```cs
+BugSplatBreadcrumbs.Add("Opened inventory");
+BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Info,
+    new Dictionary<string, string> { { "sku", "gems_100" } });
+```
+
+Each entry has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. `BugSplatBreadcrumbs.Add` does nothing while breadcrumbs are off, which includes the time before BugSplat initializes, so the calls can stay in your code. When the same entry is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
+
+To change or drop an event or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the event or logged the message, which for log messages can be any thread:
 
 ```cs
 BugSplatBreadcrumbs.BeforeAdd = entry =>
@@ -179,7 +179,7 @@ BugSplatBreadcrumbs.BeforeAdd = entry =>
 };
 ```
 
-BugSplat keeps the latest 128 breadcrumbs and the latest 256 log messages. Each one has an entry of 2,048 bytes, so the memory is about 790 KB, allocated once. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb or capturing a log message takes a few microseconds and allocates no memory unless `BeforeAdd` is set.
+BugSplat keeps the latest 128 events and the latest 256 log messages. Each one has an entry of 2,048 bytes, so the memory is about 790 KB, allocated once. A message too long for its entry is cut, and data that doesn't fit is left out. Adding an event or capturing a log message takes a few microseconds and allocates no memory unless `BeforeAdd` is set.
 
 ### Reports
 
@@ -193,7 +193,7 @@ BugSplat keeps the latest 128 breadcrumbs and the latest 256 log messages. Each 
 | WebGL exceptions and WebAssembly crashes | Yes |
 | Android ANRs, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat keeps `breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. That keeps the crashed run's file at the path it registered, which is where bugsplat-android reads it at the next launch; see [replay](#replay) for why it isn't moved aside instead. The file is mapped into memory, so adding a breadcrumb does not write to disk. Where the file can't be mapped, a background thread writes it instead, and a native crash report can miss the breadcrumbs added just before the crash. With breadcrumbs off, BugSplat deletes a `breadcrumbs.bsb` that an earlier run left there, under the same rules as for the [replay](#replay) file. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
+Native crash reporters read a file, so when one is on, BugSplat keeps `breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. That keeps the crashed run's file at the path it registered, which is where bugsplat-android reads it at the next launch; see [replay](#replay) for why it isn't moved aside instead. The file is mapped into memory, so adding an event does not write to disk. Where the file can't be mapped, a background thread writes it instead, and a native crash report can miss the entries added just before the crash. With breadcrumbs off, BugSplat deletes a `breadcrumbs.bsb` that an earlier run left there, under the same rules as for the [replay](#replay) file. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
 
 ### For add-on packages
 

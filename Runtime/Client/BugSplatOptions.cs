@@ -99,34 +99,34 @@ namespace BugSplatUnity.Runtime.Client
 		public int ReplayMaxSize = 640;
 
 		[Header("Breadcrumbs (Experimental)")]
-		[Tooltip("Experimental: the API and file format may change. Keep the most recent breadcrumbs and Unity log warnings and errors in memory and attach them to crash, hang, error and feedback reports. Off by default; while it is off, nothing is kept and BugSplatBreadcrumbs.Add does nothing. Breadcrumbs, and log messages above all, can contain personal data; remove it with BugSplatBreadcrumbs.BeforeAdd. Add your own with BugSplatBreadcrumbs.Add. Independent of replay.")]
+		[Tooltip("Experimental: the API and file format may change. Keep a timeline of the moments before a crash in memory and attach it to crash, hang, error and feedback reports: events BugSplat records (the options below), Unity log warnings and errors, and events you add with BugSplatBreadcrumbs.Add. Off by default; while it is off, nothing is kept and BugSplatBreadcrumbs.Add does nothing. Breadcrumbs, and log messages above all, can contain personal data; remove it with BugSplatBreadcrumbs.BeforeAdd. Independent of replay.")]
 		public bool CaptureBreadcrumbs;
 
-		[Tooltip("Add a breadcrumb when a scene is loaded or unloaded and when the active scene changes.")]
+		[Tooltip("Add an event when a scene is loaded or unloaded and when the active scene changes.")]
 		public bool BreadcrumbsForSceneChanges = true;
 
-		[Tooltip("Add a breadcrumb when the player gains or loses focus, is paused or resumed, and when it quits.")]
+		[Tooltip("Add an event when the player gains or loses focus, is paused or resumed, and when it quits.")]
 		public bool BreadcrumbsForLifecycle = true;
 
-		[Tooltip("Add a breadcrumb when the operating system reports low memory.")]
+		[Tooltip("Add an event when the operating system reports low memory.")]
 		public bool BreadcrumbsForLowMemory = true;
 
-		[Tooltip("Add a breadcrumb when the resolution, full screen mode or orientation changes.")]
+		[Tooltip("Add an event when the resolution, full screen mode or orientation changes.")]
 		public bool BreadcrumbsForScreenChanges = true;
 
-		[Tooltip("Add a breadcrumb when a frame takes longer than Slow Frame Threshold Ms, at most one every 5 seconds.")]
+		[Tooltip("Add an event when a frame takes longer than Slow Frame Threshold Ms, at most one every 5 seconds.")]
 		public bool BreadcrumbsForSlowFrames = true;
 
 		[Tooltip("How long a frame must take, in milliseconds, to count as slow. Defaults to 500. Minimum 50.")]
 		public int SlowFrameThresholdMs = 500;
 
-		[Tooltip("Add a breadcrumb when internet reachability changes.")]
+		[Tooltip("Add an event when internet reachability changes.")]
 		public bool BreadcrumbsForReachability = true;
 
-		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it. It has the exception's type, and its message too if your code sent it with Post.")]
+		[Tooltip("Add an event for each C# exception report BugSplat sends, so later reports show it. It has the exception's type, and its message too if your code sent it with Post.")]
 		public bool BreadcrumbsForReports = true;
 
-		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the breadcrumbs. Only applies when Capture Breadcrumbs is on.")]
+		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the events, so log spam never pushes events out. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the events. Only applies when Capture Breadcrumbs is on.")]
 		public bool CaptureLogMessages = true;
 
 		[Tooltip("The least important log messages kept. Defaults to Warning, so Debug.LogWarning, Debug.LogError, Debug.LogException and failed asserts are kept and Debug.Log is not.")]

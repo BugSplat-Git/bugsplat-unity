@@ -149,7 +149,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             BugSplatBreadcrumbs.Add("Still captured");
 
-            Assert.AreEqual("Still captured", Bsb1Reader.Read(other.GetBreadcrumbsSnapshot()).Breadcrumbs.Single().Message);
+            Assert.AreEqual("Still captured", Bsb1Reader.Read(other.GetBreadcrumbsSnapshot()).Events.Single().Message);
             Assert.IsNull(sut.GetBreadcrumbsSnapshot());
         }
 
@@ -215,7 +215,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(memorySink ? Bsb1.FileName : null, unregistered);
             Assert.IsNull(earlier.BreadcrumbsFilePath, "native crash reports no longer attach the file");
             Assert.IsNull(earlier.GetBreadcrumbsSnapshot());
-            CollectionAssert.AreEqual(new[] { "Before" }, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray());
+            CollectionAssert.AreEqual(new[] { "Before" }, Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Events.Select(e => e.Message).ToArray());
         }
 
         [Test]
@@ -226,7 +226,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BugSplat.Shutdown();
             BugSplatBreadcrumbs.Add("After");
 
-            var messages = Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Breadcrumbs.Select(e => e.Message).ToArray();
+            var messages = Bsb1Reader.Read(BreadcrumbStore.Buffer.Snapshot()).Events.Select(e => e.Message).ToArray();
 
             CollectionAssert.Contains(messages, "Before");
             CollectionAssert.DoesNotContain(messages, "After");
@@ -293,7 +293,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BugSplatBreadcrumbs.Add("Opened inventory");
 
             var entry = Current().Entries.Single();
-            Assert.AreEqual("breadcrumb", entry.Kind);
+            Assert.AreEqual("event", entry.Kind);
             Assert.AreEqual("default", entry.Category);
             Assert.AreEqual("info", entry.Level);
             Assert.AreEqual("Opened inventory", entry.Message);
@@ -365,7 +365,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             var result = Current();
             Assert.AreEqual(0, result.InvalidSlots);
-            Assert.AreEqual(128, result.Breadcrumbs.Count());
+            Assert.AreEqual(128, result.Events.Count());
         }
 
         [Test]
@@ -428,7 +428,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 ("Retrying with password hunter2", true, BugSplatBreadcrumbLevel.Error, "unity")
             }, seen);
             var result = Current();
-            Assert.AreEqual("Signed in as [email]", result.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Signed in as [email]", result.Events.Single().Message);
             Assert.AreEqual("Login failed for [email]", result.Logs.Single().Message);
         }
 
@@ -441,7 +441,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BugSplatBreadcrumbs.Add("Opened map");
 
             Assert.IsEmpty(Current().Logs);
-            Assert.AreEqual("Opened map", Current().Breadcrumbs.Single().Message);
+            Assert.AreEqual("Opened map", Current().Events.Single().Message);
         }
 
         [Test]
@@ -555,7 +555,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             var warning = result.Logs.Single(e => e.Message.Contains("sword_d"));
             Assert.AreEqual(30u, warning.Repeat);
             Assert.Greater(warning.LastTimeUs, warning.TimeUs);
-            Assert.AreEqual("Level started", result.Breadcrumbs.Single(e => e.Category == "navigation").Message);
+            Assert.AreEqual("Level started", result.Events.Single(e => e.Category == "navigation").Message);
         }
 
         [UnityTest]
@@ -583,8 +583,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             yield return sut.Post(new InvalidOperationException("Inventory is empty"), callerOptions);
 
             CollectionAssert.AreEqual(new[] { "breadcrumbs.bsb" }, attached);
-            var last = breadcrumbs.Breadcrumbs.Last();
-            Assert.AreEqual("Opened inventory", breadcrumbs.Breadcrumbs.First().Message);
+            var last = breadcrumbs.Events.Last();
+            Assert.AreEqual("Opened inventory", breadcrumbs.Events.First().Message);
             Assert.AreEqual("Exception reported: InvalidOperationException", last.Message);
             Assert.AreEqual("error", last.Category);
             Assert.AreEqual("error", last.Level);
@@ -607,7 +607,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             yield return sut.LogMessageReceived(logMessage, "at Foo()", LogType.Exception);
 
-            var last = Current().Breadcrumbs.Last();
+            var last = Current().Events.Last();
             Assert.AreEqual(logMessage.StartsWith("Null") ? "Exception reported: NullReferenceException" : "Exception reported: Error", last.Message);
             Assert.That(last.Data, Is.Null.Or.Empty);
         }
@@ -630,7 +630,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             yield return sut.Post(new Exception("boom"));
 
-            Assert.AreEqual("Opened inventory", breadcrumbs.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Opened inventory", breadcrumbs.Events.Single().Message);
         }
 
         [UnityTest]
@@ -660,7 +660,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             }
 
             CollectionAssert.AreEqual(new[] { "breadcrumbs.bsb" }, attached);
-            Assert.AreEqual("Opened settings", breadcrumbs.Breadcrumbs.Single().Message);
+            Assert.AreEqual("Opened settings", breadcrumbs.Events.Single().Message);
             Assert.IsEmpty(postOptions.AdditionalAttachments);
             Assert.AreNotSame(postOptions, posted);
             Assert.AreEqual("fred", posted.User);
@@ -682,7 +682,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
             Assert.AreEqual("breadcrumbs.bsb", webClient.FileName);
             var breadcrumbs = Bsb1Reader.Read(webClient.File);
-            CollectionAssert.AreEqual(new[] { "Opened map", "Exception reported: ArgumentException" }, breadcrumbs.Breadcrumbs.Select(e => e.Message).ToArray());
+            CollectionAssert.AreEqual(new[] { "Opened map", "Exception reported: ArgumentException" }, breadcrumbs.Events.Select(e => e.Message).ToArray());
         }
 
         [Test]
@@ -826,7 +826,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 sut.CheckFrameTime(101.500);
                 sut.CheckFrameTime(110.000);
 
-                var slow = Current().Breadcrumbs.Where(e => e.Message == "Slow frame").ToArray();
+                var slow = Current().Events.Where(e => e.Message == "Slow frame").ToArray();
                 CollectionAssert.AreEqual(new[] { "{\"ms\":\"700\"}", "{\"ms\":\"8500\"}" }, slow.Select(e => e.Data).ToArray());
                 Assert.True(slow.All(e => e.Category == "performance" && e.Level == "warning"));
             }
@@ -849,7 +849,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
                 sut.CheckReachability(other);
                 sut.CheckReachability(other);
 
-                var entry = Current().Breadcrumbs.Single();
+                var entry = Current().Events.Single();
                 Assert.AreEqual("Reachability changed", entry.Message);
                 Assert.AreEqual("network", entry.Category);
             }
