@@ -8,7 +8,7 @@
 | Windows x86 / ARM64 | `Windows/x86/BugSplat.dll`, `Windows/ARM64/BugSplat.dll` | `Windows/Support~/x86/...`, `Windows/Support~/ARM64/...` |
 | macOS (universal) | `macOS/libbugsplat.dylib` | `macOS/Support~/BugSplatMonitor`, `BugSplatReporter.app/`, `theme/` (copied into `Contents/Helpers`) |
 | Linux x86_64 | `Linux/x86_64/libbugsplat.so` | `Linux/Support~/x86_64/BugSplatMonitor`, `BugSplatReporter`, `theme/`, `bugsplat-logo.png`, `bugsplat-logo-dark.png` |
-| Android | `Android/libs/<abi>/libbugsplat.so` and `libBugSplatMonitor.so` | none: the monitor is a shared library the SDK executes at crash time |
+| Android (`arm64-v8a`, `x86_64`) | `Android/libs/<abi>/libbugsplat.so` and `libBugSplatMonitor.so` | none: the monitor is a shared library the SDK executes at crash time |
 | iOS | `iOS/libbugsplat.a` (static, linked into UnityFramework) | none: the handler runs in process and reports upload on the next launch |
 
 Folders ending in `~` are invisible to Unity, so it never tries to import `BugSplatMonitor.exe` as a plugin; `Editor/PostBuild.cs` copies them next to the built player.

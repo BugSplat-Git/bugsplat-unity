@@ -24,7 +24,7 @@ $layout = @{
   "windows-arm64" = @{ lib = "Windows/ARM64";  libs = @("BugSplat.dll"); support = "Windows/Support~/ARM64"; helpers = @("BugSplatMonitor.exe", "BugSplatReporter.exe", "BugSplatWer.dll", "theme") }
   "macos"         = @{ lib = "macOS";          libs = @("libbugsplat.dylib"); support = "macOS/Support~"; helpers = @("BugSplatMonitor", "BugSplatReporter.app", "theme") }
   "linux-x64"     = @{ lib = "Linux/x86_64";   libs = @("libbugsplat.so"); support = "Linux/Support~/x86_64"; helpers = @("BugSplatMonitor", "BugSplatReporter", "theme", "bugsplat-logo.png", "bugsplat-logo-dark.png") }
-  "android"       = @{ lib = "Android/libs";   libs = @("arm64-v8a", "armeabi-v7a", "x86_64"); support = ""; helpers = @() }
+  "android"       = @{ lib = "Android/libs";   libs = @("arm64-v8a", "x86_64"); support = ""; helpers = @() }
   "ios"           = @{ lib = "iOS";            libs = @("libbugsplat.a"); support = ""; helpers = @() }
 }
 
