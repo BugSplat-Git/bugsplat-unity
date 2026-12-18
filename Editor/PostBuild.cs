@@ -89,7 +89,16 @@ namespace BugSplatUnity.Editor
 				PostProcessIos(pathToBuiltProject, options);
 #elif UNITY_ANDROID
 			if (target == BuildTarget.Android)
+			{
+				if (options.UseNativeCrashReporting && ShouldWarnAndroidArmv7(
+					PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android),
+					PlayerSettings.Android.targetArchitectures))
+				{
+					Debug.LogWarning(AndroidArmv7Message);
+				}
+
 				UploadSymbolsAndroid(pathToBuiltProject, options);
+			}
 #endif
 			if (IsWindowsTarget(target))
 			{
@@ -239,6 +248,15 @@ namespace BugSplatUnity.Editor
 
 		internal static bool ShouldWarnCopyPdbFilesOff(BuildTarget target, BugSplatOptions options, bool copyPdbFiles) =>
 			IsWindowsTarget(target) && options != null && options.UploadDebugSymbolsForWindows && !copyPdbFiles;
+
+		internal const string AndroidArmv7Message =
+			"BugSplat: this Android build includes a 32-bit ARM (ARMv7) player. BugSplat ships native crash reporting for ARM64 and x86_64 only, " +
+			"so a player running as ARMv7, which includes every player built with Mono, reports C# exceptions and feedback only. " +
+			"For native crash reports, set Scripting Backend to IL2CPP and Target Architectures to ARM64 in Player Settings > Other Settings.";
+
+		// Mono builds Android players for ARMv7 only; IL2CPP builds what Target Architectures lists.
+		internal static bool ShouldWarnAndroidArmv7(ScriptingImplementation backend, AndroidArchitecture architectures) =>
+			backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0;
 
 		private static string FindWindowsLineNumberMappings(string pathToBuiltProject, string overridePath)
 		{

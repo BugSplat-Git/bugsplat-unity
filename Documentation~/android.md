@@ -6,7 +6,7 @@ Native Android crash reporting comes from [bugsplat-native](native.md): Crashpad
 
 Configure the scripting backend to **IL2CPP**, target **ARM64**, and set the Minimum API Level to **Android 8.0 (API level 26)** or higher. `UseNativeCrashReporting` is on by default.
 
-Native crash reports come from the `arm64-v8a` and `x86_64` ABIs. There is no 32-bit ARM (`armeabi-v7a`) library, so a player running as ARMv7 logs an error at startup and reports C# exceptions only.
+Native crash reports need an IL2CPP player built for ARM64: the package ships `arm64-v8a` and `x86_64`, and no 32-bit ARM (`armeabi-v7a`) library. A player running as ARMv7, which includes every Android player built with Mono, reports C# exceptions and feedback only. The build logs a warning when it produces an ARMv7 player, and the player logs one at startup.
 
 ![Android Player Settings](https://github.com/BugSplat-Git/bugsplat-unity/assets/2646053/9ec8f5b7-8dfd-43db-84e0-7e7d1229324a)
 

@@ -500,6 +500,10 @@ namespace BugSplatUnity
                         NativeCrashReporter.PostPendingReportsAsync();
                     }
                 }
+                else if (NativeCrashReporter.Unsupported32BitArm)
+                {
+                    Debug.LogWarning($"BugSplat warning: {NativeCrashReporter.LastError}");
+                }
                 else
                 {
                     // A packaging problem, not a runtime one: the player was built without the

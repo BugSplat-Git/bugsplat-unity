@@ -30,7 +30,7 @@ Open every `BugSplatOptions` asset once after upgrading. Unity keeps the fields 
 - **Windows** ships `BugSplatMonitor.exe`, `BugSplatReporter.exe`, `BugSplatWer.dll` and `theme/` next to the executable. `BugSplatRc.dll` is gone. The WER registry value still names `BugSplatWer.dll`.
 - **macOS** ships `Contents/Helpers/BugSplatMonitor`, `BugSplatReporter.app` and `theme/`; sign them with the app. The `BugSplat-macOS.dylib` and `bugsplat-logo.png` are gone.
 - **Linux** gains native crash reporting: `BugSplatMonitor`, `BugSplatReporter` and `theme/` next to the player.
-- **Android** ships `libbugsplat.so` and `libBugSplatMonitor.so` instead of the `bugsplat-android` AAR; there is no Java API to call.
+- **Android** ships `libbugsplat.so` and `libBugSplatMonitor.so` instead of the `bugsplat-android` AAR; there is no Java API to call. Both libraries are built for `arm64-v8a` and `x86_64` only, so native crash reports need an IL2CPP player built for ARM64. A player running as ARMv7, which includes every Android player built with Mono, reports C# exceptions and feedback only.
 - **iOS** links `libbugsplat.a` instead of `BugSplat.xcframework`.
 - Symbols for macOS, Linux, iOS and Android are uploaded as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`); Windows keeps PDBs.
 
