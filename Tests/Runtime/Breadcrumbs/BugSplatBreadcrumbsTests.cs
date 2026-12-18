@@ -435,6 +435,17 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void BeforeAdd_ThatThrowsForALogMessage_ShouldDropOnlyThatMessage()
+        {
+            BugSplatBreadcrumbs.BeforeAdd = entry => entry.Category == "log" ? throw new InvalidOperationException("filter bug") : true;
+
+            BreadcrumbStore.AddLogMessage("A warning", LogType.Warning);
+            BugSplatBreadcrumbs.Add("Opened map");
+
+            CollectionAssert.AreEqual(new[] { "Opened map" }, Messages());
+        }
+
+        [Test]
         public void BeforeAdd_ShouldDropWhatItLogsItself()
         {
             BugSplatBreadcrumbs.BeforeAdd = entry =>
