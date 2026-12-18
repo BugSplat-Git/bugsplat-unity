@@ -42,7 +42,9 @@ namespace BugSplatUnity.Editor
 		// The desktop runtime, per platform. Directories are copied recursively.
 		static readonly string[] WindowsRuntimeFiles = { "BugSplatMonitor.exe", "BugSplatReporter.exe", "theme" };
 		static readonly string[] MacRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter.app", "theme" };
-		static readonly string[] LinuxRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter", "theme", "bugsplat-logo.png", "bugsplat-logo-dark.png" };
+		static readonly string[] LinuxRuntimeFiles = { "BugSplatMonitor", "BugSplatReporter", "theme" };
+		// The reporter shows the product name as text without them, so they are copied when present.
+		static readonly string[] LinuxLogoFiles = { "bugsplat-logo.png", "bugsplat-logo-dark.png" };
 
 		internal static string GetSymUploaderName() =>
 			GetCliTarget(Application.platform, RuntimeInformation.OSArchitecture);
@@ -195,6 +197,26 @@ namespace BugSplatUnity.Editor
 			}
 
 			return complete;
+		}
+
+		/// <summary>Copies each file that exists in sourceDir into destinationDir. Returns false when any is missing.</summary>
+		internal static bool CopyFilesThatExist(string sourceDir, string[] files, string destinationDir)
+		{
+			var all = true;
+			foreach (var name in files)
+			{
+				var source = Path.Combine(sourceDir, name);
+				if (File.Exists(source))
+				{
+					File.Copy(source, Path.Combine(destinationDir, name), true);
+				}
+				else
+				{
+					all = false;
+				}
+			}
+
+			return all;
 		}
 
 		private static void CopyDirectory(string source, string destination)
@@ -395,6 +417,11 @@ namespace BugSplatUnity.Editor
 			if (options.UseNativeCrashReporting &&
 				CopyRuntime("Linux", "x86_64", LinuxRuntimeFiles, buildDir, "Linux x86_64"))
 			{
+				var supportDir = Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64");
+				if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
+				{
+					Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog shows the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
+				}
 				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter, theme/ and the two bugsplat-logo PNGs with your game.");
 			}
 
