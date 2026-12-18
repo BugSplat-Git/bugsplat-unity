@@ -555,6 +555,11 @@ namespace BugSplatUnity
 
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #elif UNITY_ANDROID && !UNITY_EDITOR
+            // A managed report is written under Path.GetTempPath() before it uploads, and on Android 11
+            // that path is one an app cannot write. Checked here, before the first report can be posted;
+            // a temp path that works is left alone.
+            AndroidTempDirectory.EnsureWritable(Application.temporaryCachePath);
+
             if (useNativeLibAndroid)
             {
                 // Guarded so a missing or mismatched AAR costs native reporting only. Left to
