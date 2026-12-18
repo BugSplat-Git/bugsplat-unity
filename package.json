@@ -1,6 +1,6 @@
 {
     "name": "com.bugsplat.sdk",
-    "version": "5.1.0",
+    "version": "5.2.0",
     "displayName": "BugSplat",
     "description": "Crash, exception, hang and feedback reporting for Unity, powered by BugSplat and bugsplat-native",
     "unity": "6000.0",

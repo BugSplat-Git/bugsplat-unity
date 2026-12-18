@@ -111,32 +111,32 @@ Scripts, CI, and AI agents can do all of this without the Editor UI: one options
 
 ## 🧭 Platform Support
 
-Every player platform runs the same native reporter, [bugsplat-native](Documentation~/native.md); the per-platform pages cover setup: [Windows](Documentation~/windows.md), [macOS](Documentation~/macos.md), [Linux](Documentation~/linux.md), [Android](Documentation~/android.md), [iOS](Documentation~/ios.md).
+Every player platform runs the same native reporter, [bugsplat-native](Documentation~/native.md); the per-platform pages cover setup: [Windows](Documentation~/windows.md), [macOS](Documentation~/macos.md), [Linux](Documentation~/linux.md), [Android](Documentation~/android.md), [iOS](Documentation~/ios.md). WebGL has no native code and keeps its own reporter, covered in [WebGL](Documentation~/webgl.md).
 
 | Capability | Windows | macOS | Linux | Android | iOS | WebGL |
 | --- | --- | --- | --- | --- | --- | --- |
 | Managed C# exceptions | Yes | Yes | Yes | Yes | Yes | Yes |
-| Native crashes (out of process) | Yes (Mono or IL2CPP) | Yes | Yes | Yes | Yes (in process) | No |
+| Native crashes (out of process) | Yes (Mono or IL2CPP) | Yes | Yes | Yes | Yes (in process) | WebAssembly traps and aborts |
 | Crash dialog at crash time | Yes | Yes | Yes | No (next launch) | No (next launch) | No |
 | Hang detection | Yes | Yes | Yes | Yes | Yes | No |
 | Non-fatal capture (`CaptureReport`) | Yes | Yes | Yes | Yes | Yes | No |
 | Heap / full memory dumps | Yes | Yes | Yes | Yes | No | No |
 | Offline retry of reports | Yes | Yes | Yes | Yes | Yes | No |
 | User feedback (`PostFeedback`) | Yes | Yes | Yes | Yes | Yes | No |
-| Automatic symbol upload | Yes | Yes | Yes | Yes | Yes | No |
+| Automatic symbol upload | Yes | Yes | Yes | Yes | Yes | Yes |
 
 - **Managed C# exceptions** are captured on every platform through Unity's log callbacks — including [background threads](Documentation~/usage.md#background-thread-exceptions). In a player they are posted through the native SDK as structured reports, with a crash id and support-response URL like any other report; in the editor and on WebGL they post directly over HTTPS. WebGL uses a separate reporter that cannot attach log files or screenshots.
-- **Native crashes** are on by default (`UseNativeCrashReporting`). An out-of-process `BugSplatMonitor` writes the dump while the player is frozen on Windows, macOS, Linux and Android; iOS uses an in-process handler. The runtime is compiled out of the editor, so play mode exercises the managed rows only.
+- **Native crashes** are on by default (`UseNativeCrashReporting`). An out-of-process `BugSplatMonitor` writes the dump while the player is frozen on Windows, macOS, Linux and Android; iOS uses an in-process handler. On WebGL, a WebAssembly trap or abort (memory access out of bounds, out of memory) is reported from JavaScript, with the last 100 console lines attached; turn it off with `CaptureWebAssemblyCrashes`. See [WebGL](Documentation~/webgl.md). The runtime is compiled out of the editor, so play mode exercises the managed rows only.
 - **Hang detection** is opt-in through `HangDetectionTimeoutMs` (`0`, disabled, by default) and works the same way everywhere: BugSplat sends a heartbeat every frame and the SDK's watchdog reports when it stops.
 - **Offline retry**: every report is written to disk first and uploaded on a later launch if it cannot go out now.
 - **Replay** is opt-in with `CaptureReplay`: the last 20 seconds of low frame rate screenshots are kept in memory by the native crash reporter and attached to crash, hang, error and feedback reports as one `replay.bsr` file. It needs native crash reporting and asynchronous GPU readback, so it is off in the editor and on WebGL. See [Replay](Documentation~/usage.md#replay).
 - **Breadcrumbs** are on by default: the most recent events, your own notes from `BugSplatBreadcrumbs.Add`, and Unity log warnings and errors are kept in memory by the native crash reporter and attached to crash, hang, error and feedback reports as one `breadcrumbs.bsb` file. They need native crash reporting, so they are off in the editor and on WebGL. `BugSplatBreadcrumbs.BeforeAdd` can change or drop any of them before they are kept. See [Breadcrumbs](Documentation~/usage.md#breadcrumbs).
 - **User feedback** is posted with `bugsplat.PostFeedback`. WebGL has no feedback client and logs an error instead.
-- **Automatic symbol upload** runs as a post-build step and needs [symbol upload credentials](Documentation~/symbol-upload.md#symbol-upload-credentials). Windows uploads `.pdb`, `.dll`, and `.exe` files. **Copy PDB files** (Build Settings → Windows) can only be read from a Windows editor, so that is the only host where the upload is skipped when it's off; from any other host the upload runs regardless and a warning is logged, because a build made without it contains no `.pdb` files and its crash reports will not symbolicate. macOS, Linux, iOS and Android upload Breakpad `.sym` files produced from dSYMs, ELF debug files and `.so` files (`--dumpSyms`).
+- **Automatic symbol upload** runs as a post-build step and needs [symbol upload credentials](Documentation~/symbol-upload.md#symbol-upload-credentials). Windows uploads `.pdb`, `.dll`, and `.exe` files. **Copy PDB files** (Build Settings → Windows) can only be read from a Windows editor, so that is the only host where the upload is skipped when it's off; from any other host the upload runs regardless and a warning is logged, because a build made without it contains no `.pdb` files and its crash reports will not symbolicate. macOS, Linux, iOS and Android upload Breakpad `.sym` files produced from dSYMs, ELF debug files and `.so` files (`--dump-syms`). WebGL uploads the function-name map, the WebAssembly source map and `LineNumberMappings-webgl.json` when `UploadDebugSymbolsForWebGL` is set, which also changes several build settings for the duration of each WebGL build ([WebGL](Documentation~/webgl.md#symbol-upload)).
 
 **Consoles.** On Xbox (GDK) a player reports managed exceptions. Native Xbox crash reporting through the BugSplat Xbox add-on, which is available to verified Xbox developers from the **Gaming Consoles** tab of your database's **Integrations** page in BugSplat, is not yet wired to bugsplat-native. PlayStation 5 and Nintendo Switch 2 crashes are collected by each platform's own crash reporting and processed by BugSplat; the console guides on the same tab cover Unity setup.
 
-Two things that don't fit the table: `Post(FileInfo minidump)` posts a minidump you produced yourself over HTTPS on every platform except WebGL; and IL2CPP's `LineNumberMappings.json`, which maps generated C++ frames back to C# names, files, and line numbers, is uploaded on Windows, macOS, iOS, and Android, under a per-platform name on macOS, iOS, and Android so builds of one version don't overwrite each other's mappings. Unity writes that file only when **Player Settings > Other Settings > IL2CPP Stacktrace Information** is set to **Method Name, File Name, and Line Number**; the default, **Method Name**, leaves IL2CPP crash reports with generated C++ files and lines.
+Two things that don't fit the table: `Post(FileInfo minidump)` posts a minidump you produced yourself over HTTPS on every platform except WebGL; and IL2CPP's `LineNumberMappings.json`, which maps generated C++ frames back to C# names, files, and line numbers, is uploaded on Windows, macOS, iOS, Android, and WebGL, under a per-platform name on macOS, iOS, Android, and WebGL so builds of one version don't overwrite each other's mappings. Unity writes that file only when **Player Settings > Other Settings > IL2CPP Stacktrace Information** is set to **Method Name, File Name, and Line Number**; the default, **Method Name**, leaves IL2CPP crash reports with generated C++ files and lines.
 
 ## 📚 Documentation
 
@@ -151,6 +151,7 @@ Everything above gets you reporting. These pages cover the rest.
 | [Linux](Documentation~/linux.md) | Helpers next to the player, hang detection, symbol upload |
 | [Android](Documentation~/android.md) | Player settings, `symbols.zip`, hang and ANR reporting |
 | [iOS](Documentation~/ios.md) | In-process capture, dSYM upload, hang detection |
+| [WebGL](Documentation~/webgl.md) | WebAssembly crash reporting from JavaScript, reports before initialization, symbol upload and the build settings it changes |
 | [API](Documentation~/api.md) | Initialization (`BugSplat.Instance`, `BugSplat.Initialize`), every `BugSplatOptions` field, `Player.log` and privacy, native crash report attachments |
 | [Symbol Upload](Documentation~/symbol-upload.md) | Credentials, where they resolve from, environment variables |
 | [Migrating from 4.x](Documentation~/migrating-from-4x.md) | What 5.0.0 removed and renamed (options, constructor, shipped files), and what to change |

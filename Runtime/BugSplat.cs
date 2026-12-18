@@ -44,8 +44,9 @@ namespace BugSplatUnity
 
         /// <summary>
         /// A dictionary of key values pairs to be added every time Post is called.
-        /// Attributes are synced to the native crash reporter as they change, so the value at the
-        /// instant of a crash is what the crash report carries.
+        /// Attributes are synced to the native crash reporter as they change, including removals and
+        /// <c>Clear</c> (see <see cref="RemoveNativeAttribute"/>), so the value at the instant of a
+        /// crash is what the crash report carries. Safe to use from any thread.
         /// </summary>
         public IDictionary<string, string> Attributes
         {
@@ -145,6 +146,7 @@ namespace BugSplatUnity
             {
                 clientSettings.Description = value;
                 SetNativeDescription(value);
+                webAssemblyCrashReporter?.Sync();
             }
         }
 
@@ -158,6 +160,7 @@ namespace BugSplatUnity
             {
                 clientSettings.Email = value;
                 SetNativeEmail(value);
+                webAssemblyCrashReporter?.Sync();
             }
         }
 
@@ -171,6 +174,7 @@ namespace BugSplatUnity
             {
                 clientSettings.Key = value;
                 SetNativeKey(value);
+                webAssemblyCrashReporter?.Sync();
             }
         }
 
@@ -196,6 +200,7 @@ namespace BugSplatUnity
             {
                 clientSettings.Notes = value;
                 SetNativeNotes(value);
+                webAssemblyCrashReporter?.Sync();
             }
         }
 
@@ -209,6 +214,7 @@ namespace BugSplatUnity
             {
                 clientSettings.User = value;
                 SetNativeUser(value);
+                webAssemblyCrashReporter?.Sync();
             }
         }
 
@@ -367,6 +373,7 @@ namespace BugSplatUnity
         internal IExceptionReporter exceptionReporter;
         internal IDotNetStandardFeedbackClient feedbackClient;
         private INativeCrashReportClient nativeCrashReportClient;
+        private WebAssemblyCrashReporter webAssemblyCrashReporter;
         private bool nativeCrashReportingEnabled;
         private string environmentOverride;
         private readonly List<string> nativeAttachmentPaths = new List<string>();
@@ -409,6 +416,13 @@ namespace BugSplatUnity
         public bool WindowsWerEnabled => windowsWerEnabled;
 
         /// <summary>
+        /// True when this WebGL player reports WebAssembly traps and aborts (memory access out of bounds,
+        /// unreachable, out of memory) that end the player before any C# code can run. Always false on
+        /// other platforms.
+        /// </summary>
+        public bool WebAssemblyCrashReportingEnabled => webAssemblyCrashReporter?.Enabled ?? false;
+
+        /// <summary>
         /// Post Exceptions, native crashes and feedback to BugSplat
         /// </summary>
         /// <param name="database">The BugSplat database for your organization</param>
@@ -418,6 +432,7 @@ namespace BugSplatUnity
         /// <param name="capturePlayerLog">Whether to upload Player.log with reports, managed and native alike.</param>
         /// <param name="nativeSettings">Upload policy, dump type, hang detection and the other settings the native SDK reads at startup. Null uses the defaults.</param>
         /// <param name="nativeAttachments">Files to attach to native crash reports from the first moment the reporter runs. Behaves exactly like AttachNativeLogFile afterwards.</param>
+        /// <param name="captureWebAssemblyCrashes">Whether to report WebAssembly traps and aborts on WebGL, which end the player before C# can report them. Ignored on other platforms.</param>
         public BugSplat(
             string database,
             string application,
@@ -425,7 +440,8 @@ namespace BugSplatUnity
             bool useNativeCrashReporting = true,
             bool capturePlayerLog = true,
             NativeSettings nativeSettings = null,
-            IEnumerable<string> nativeAttachments = null
+            IEnumerable<string> nativeAttachments = null,
+            bool captureWebAssemblyCrashes = true
         )
         {
             if (string.IsNullOrEmpty(database))
@@ -496,7 +512,26 @@ namespace BugSplatUnity
 
             NativeRings.Started(nativeCrashReportingEnabled, NativeSettings.Breadcrumbs);
 
+#if UNITY_WEBGL
+            var webGLClientSettings = new WebGLClientSettingsRepository();
+            var webGLExceptionClient = new WebGLExceptionClient(database, application, version);
+            var webGLReporter = new WebGLReporter(webGLClientSettings, webGLExceptionClient);
+            clientSettings = webGLClientSettings;
+            exceptionReporter = webGLReporter;
+
+            webAssemblyCrashReporter = new WebAssemblyCrashReporter(database, application, version, webGLClientSettings);
+            webGLClientSettings.ObservableAttributes.Changed += webAssemblyCrashReporter.Sync;
+            if (captureWebAssemblyCrashes)
+            {
+                webAssemblyCrashReporter.Enable();
+            }
+            else
+            {
+                webAssemblyCrashReporter.Disable();
+            }
+#else
             UseDotNetHandler(database, application, version, capturePlayerLog);
+#endif
         }
 
         /// <summary>
@@ -565,7 +600,7 @@ namespace BugSplatUnity
 
             if (clientSettings.Attributes is NativeSyncDictionary<string, string> syncDict)
             {
-                syncDict.SetCallback((key, value) => SetNativeAttribute(key, value));
+                syncDict.SetCallback(SetNativeAttribute, RemoveNativeAttribute);
             }
         }
 
@@ -608,7 +643,8 @@ namespace BugSplatUnity
                 options.UseNativeCrashReporting,
                 options.CapturePlayerLog,
                 nativeSettings,
-                nativeAttachments
+                nativeAttachments,
+                options.CaptureWebAssemblyCrashes
             )
             {
                 Description = options.Description,
@@ -917,6 +953,16 @@ namespace BugSplatUnity
         {
             if (!nativeCrashReportingEnabled) return;
             NativeCrashReporter.SetAttribute(key, value);
+        }
+
+        /// <summary>
+        /// Remove an attribute from the native crash reporter, so native crash reports no longer carry it.
+        /// Removing a key from <see cref="Attributes"/> calls this for you.
+        /// </summary>
+        public void RemoveNativeAttribute(string key)
+        {
+            if (!nativeCrashReportingEnabled) return;
+            NativeCrashReporter.RemoveAttribute(key);
         }
 
         /// <summary>

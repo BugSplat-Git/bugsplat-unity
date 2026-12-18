@@ -91,12 +91,27 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | UploadDebugSymbolsForAndroid | Upload the `.so` files from Unity's `symbols.zip` as Breakpad `.sym` files |
 | UseNativeCrashReportingForXbox | Native crash reporting for Xbox (GDK) builds through the BugSplat Xbox add-on. `true` by default. Not yet wired to bugsplat-native, so Xbox players report managed exceptions only |
 | UploadDebugSymbolsForXbox | Have the BugSplat Xbox add-on upload the build's `.pdb`, `.exe` and `.dll` files. `true` by default |
+| CaptureWebAssemblyCrashes | Report WebAssembly traps and aborts on WebGL from JavaScript, including ones before BugSplat initializes. On by default. Off also leaves `BugSplatWebGL.jspre` out of the build. See [WebGL](webgl.md) |
+| UploadDebugSymbolsForWebGL | Upload the function-name map, the WebAssembly source map and `LineNumberMappings-webgl.json` for WebGL builds, and set the build flags they need for the duration of each build. `false` by default. See [WebGL](webgl.md) |
 
 > [!NOTE]
 > `ShouldPostException` is not a field on the `BugSplatOptions` asset. It is a runtime-only property you assign on your `BugSplat` instance in code — see [Preventing Repeated Reports](usage.md#preventing-repeated-reports).
 
 > [!NOTE]
 > `PersistentDataFileAttachmentPaths` entries are relative to `Application.persistentDataPath`, so write `logs/session.log`, not `/Users/you/Desktop/session.log`. An absolute path is skipped with a warning that quotes the entry as you wrote it: a path from the machine that authored the options asset would not exist on a teammate's machine, in CI, or on a player's device, and the sandboxed platforms cannot read outside their own container at all.
+
+## Attributes on Native Crash Reports
+
+Where native crash reporting is enabled, `Attributes` is mirrored to the native crash reporter as it changes, so a native crash report carries the attributes set at the moment of the crash. Removing a key or calling `Clear` removes it there too:
+
+```cs
+bugsplat.Attributes["level"] = "3";
+bugsplat.Attributes.Remove("level");
+```
+
+On every platform with native crash reporting the attribute is gone from later native crash reports. On Xbox that needs the BugSplat Xbox package's `BugSplat.dll` to come from bugsplat-windows 9.6.0 or newer; with an older one the attribute stays on native crash reports with an empty value, and BugSplat logs a warning the first time. `SetNativeAttribute` and `RemoveNativeAttribute` change the native reporter directly, without touching `Attributes` or managed posts.
+
+`Attributes` can be read and changed from any thread.
 
 ## Player.log and privacy
 
