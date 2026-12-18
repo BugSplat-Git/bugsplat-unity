@@ -58,6 +58,22 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | CaptureScreenshots | Should BugSplat a screenshot and upload it when Post is called |
 | PostExceptionsInEditor | Should BugSplat upload exceptions when in editor. Defaults to false so play mode exceptions stay out of your database |
 | PersistentDataFileAttachmentPaths |  Paths to files (relative to Application.persistentDataPath) to attach to managed reports, and to native crash reports on platforms where native crash reporting is enabled |
+| CaptureBreadcrumbs | Experimental. Keep the most recent 256 breadcrumbs (events BugSplat records, Unity log messages in category `log`, and your own) in memory and attach them to crash, hang, error and feedback reports. They can contain personal data. `false` by default; the other breadcrumb and log message options below apply only when it is on. See [Breadcrumbs](usage.md#breadcrumbs) |
+| BreadcrumbsForSceneChanges | Add a breadcrumb when a scene is loaded or unloaded, or the active scene changes. `true` by default |
+| BreadcrumbsForLifecycle | Add a breadcrumb on focus, pause, resume and quit. `true` by default |
+| BreadcrumbsForLowMemory | Add a breadcrumb on a low memory warning. `true` by default |
+| BreadcrumbsForScreenChanges | Add a breadcrumb when the resolution, full screen mode or orientation changes. `true` by default |
+| BreadcrumbsForSlowFrames | Add a breadcrumb for a frame longer than `SlowFrameThresholdMs`, at most one every 5 seconds. `true` by default |
+| SlowFrameThresholdMs | How long a frame takes before it counts as slow. `500` by default, minimum `50` |
+| BreadcrumbsForReachability | Add a breadcrumb when network reachability changes. `true` by default |
+| BreadcrumbsForReports | Add a breadcrumb for each C# exception report BugSplat sends, with the exception's type, and its message if your code sent it with `Post`. `true` by default |
+| CaptureLogMessages | Add Unity log messages at or above `MinimumLogLevel` as breadcrumbs in category `log`. `true` by default. They can contain personal data: turn this off to leave them out, or remove private text with `BugSplatBreadcrumbs.BeforeAdd` |
+| MinimumLogLevel | The lowest level of Unity log message kept. `Warning` by default |
+| CaptureReplay | Experimental. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. They show everything on the screen, including personal data. `false` by default. See [Replay](usage.md#replay) |
+| ReplayIntervalMs | Milliseconds between replay frames. `1000` by default, minimum `100` |
+| ReplayFrameCount | How many replay frames to keep. `20` by default, between `1` and `120` |
+| ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, then skipped. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
+| ReplayMaxSize | Longest edge of a replay frame in pixels. `640` by default |
 | SymbolUploadTimeoutMinutes | Minutes a post-build symbol upload may run before it is stopped and reported as failed. `30` by default; `0` waits indefinitely. See [Timeouts and Failures](symbol-upload.md#timeouts-and-failures) |
 | FailBuildOnSymbolUploadError | Fail the build when a post-build symbol upload fails or times out. `false` by default, so a failed upload is logged as an error and the build succeeds |
 | UseNativeCrashReportingForWindows | Use native crash reporting library (bugsplat-windows) for Windows builds. Works with both Mono and IL2CPP. On by default |
@@ -129,7 +145,7 @@ Support by platform:
 | iOS | Multiple |
 | Android | Multiple |
 
-On macOS and iOS each attachment is truncated to its last 10 MB.
+On macOS and iOS a file attached with `AttachNativeLogFile`, including `Player.log`, is truncated to its last 10 MB; other files, such as `PersistentDataFileAttachmentPaths` and the replay, are attached whole.
 
 > **Register native attachments during initialization.** On macOS and iOS a crash report is uploaded at the *next* launch, and BugSplat asks for that report's attachments then, in a fresh process. A path registered part-way through a session is not remembered across the crash, so it never reaches the report. `PersistentDataFileAttachmentPaths` is applied on every launch and is unaffected by this. On Windows and Android the handler captures attachments at crash time, so `AttachNativeLogFile` takes effect whenever you call it.
 

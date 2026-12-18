@@ -1,0 +1,6 @@
+{
+  "description": "format_major = 2 with a correct header CRC: readers reject it.",
+  "valid": false,
+  "frames": [],
+  "invalidSlots": 0
+}

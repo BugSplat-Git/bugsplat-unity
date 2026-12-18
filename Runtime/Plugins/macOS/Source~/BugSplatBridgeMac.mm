@@ -69,6 +69,37 @@ static void RemoveLogFilePath(NSString *path) {
     }
 }
 
+// Files attached whole, such as the replay and the app's persistent-data files. Only log files are
+// read from the end: a binary file cut at the front is unreadable.
+static NSMutableArray<NSString *> *WholeFilePaths() {
+    static NSMutableArray<NSString *> *paths = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        paths = [[NSMutableArray alloc] init];
+    });
+    return paths;
+}
+
+static void AddWholeFilePath(NSString *path) {
+    if (path.length == 0) return;
+
+    NSMutableArray<NSString *> *paths = WholeFilePaths();
+    @synchronized (paths) {
+        if (![paths containsObject:path]) {
+            [paths addObject:path];
+        }
+    }
+}
+
+static void RemoveWholeFilePath(NSString *path) {
+    if (path.length == 0) return;
+
+    NSMutableArray<NSString *> *paths = WholeFilePaths();
+    @synchronized (paths) {
+        [paths removeObject:path];
+    }
+}
+
 // The path Unity writes this session's Player.log to. Kept apart from the generic list because it
 // is the one tracked path whose contents are wrong by the time the delegate runs: a macOS crash
 // report uploads at the NEXT launch, and by then Unity has renamed the crashed session's log to
@@ -184,6 +215,29 @@ static NSData *ReadLogTail(NSString *path) {
     }
 }
 
+// Creates a BugSplatAttachment through the runtime (this file doesn't link BugSplat) and adds it.
+static void AddAttachment(NSMutableArray *attachments, Class attachmentClass, NSMethodSignature *sig, SEL initSel,
+                          NSString *filename, NSData *data, NSString *contentType) {
+    NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+    [inv setSelector:initSel];
+    [inv setArgument:&filename atIndex:2];
+    [inv setArgument:&data atIndex:3];
+    [inv setArgument:&contentType atIndex:4];
+
+    id rawAttachment = [attachmentClass alloc];
+    [inv invokeWithTarget:rawAttachment];
+
+    __unsafe_unretained id result = nil;
+    [inv getReturnValue:&result];
+
+    if (result) {
+        [attachments addObject:result];
+#if !__has_feature(objc_arc)
+        [result release];
+#endif
+    }
+}
+
 static NSArray *AttachmentsForCrashedSession(NSUUID *crashedSessionID) {
     Class attachmentClass = NSClassFromString(@"BugSplatAttachment");
     if (!attachmentClass) return @[];
@@ -225,25 +279,21 @@ static NSArray *AttachmentsForCrashedSession(NSUUID *crashedSessionID) {
         NSData *data = ReadLogTail(path);
         if (!data || data.length == 0) continue;
 
-        NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-        [inv setSelector:initSel];
-        NSString *contentType = @"text/plain";
-        [inv setArgument:&filename atIndex:2];
-        [inv setArgument:&data atIndex:3];
-        [inv setArgument:&contentType atIndex:4];
+        AddAttachment(attachments, attachmentClass, sig, initSel, filename, data, @"text/plain");
+    }
 
-        id rawAttachment = [attachmentClass alloc];
-        [inv invokeWithTarget:rawAttachment];
+    NSMutableArray<NSString *> *trackedWhole = WholeFilePaths();
+    NSArray<NSString *> *wholePaths = nil;
+    @synchronized (trackedWhole) {
+        wholePaths = [NSArray arrayWithArray:trackedWhole];
+    }
 
-        __unsafe_unretained id result = nil;
-        [inv getReturnValue:&result];
+    for (NSString *path in wholePaths) {
+        NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+        if (!data || data.length == 0) continue;
 
-        if (result) {
-            [attachments addObject:result];
-#if !__has_feature(objc_arc)
-            [result release];
-#endif
-        }
+        AddAttachment(attachments, attachmentClass, sig, initSel, [path lastPathComponent], data,
+                      @"application/octet-stream");
     }
 
     return attachments;
@@ -480,6 +530,19 @@ extern "C" {
 
     void _detachNativeLogFile(const char* path) {
         RemoveLogFilePath([NSString stringWithUTF8String:(path ?: "")]);
+    }
+
+    void _attachNativeFile(const char* path) {
+        AddWholeFilePath([NSString stringWithUTF8String:(path ?: "")]);
+
+        id bugsplat = GetBugSplatInstance();
+        if (!bugsplat) return;
+
+        [bugsplat setValue:EnsureDelegate() forKey:@"delegate"];
+    }
+
+    void _detachNativeFile(const char* path) {
+        RemoveWholeFilePath([NSString stringWithUTF8String:(path ?: "")]);
     }
 
     void _crashNative() {

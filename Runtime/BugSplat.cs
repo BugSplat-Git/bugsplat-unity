@@ -1,4 +1,6 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
+using BugSplatUnity.Runtime.Replay;
 using BugSplatUnity.Runtime.Reporter;
 using BugSplatUnity.Runtime.Settings;
 using BugSplatUnity.Runtime.Util;
@@ -6,6 +8,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 #if (UNITY_IOS || UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
@@ -16,6 +19,7 @@ using UnityEngine;
 
 [assembly: InternalsVisibleTo("BugSplat.Unity.RuntimeTests")]
 [assembly: InternalsVisibleTo("BugSplat.Unity.Editor")]
+[assembly: InternalsVisibleTo("BugSplat.Unity.EditorTests")]
 namespace BugSplatUnity
 {
     /// <summary>
@@ -245,11 +249,132 @@ namespace BugSplatUnity
             StringComparison.Ordinal;
 #endif
 
+        /// <summary>
+        /// Experimental. The directory for the replay file that native crash reporters read, for every client created
+        /// after it is set. Set it before BugSplat initializes (from a RuntimeInitializeOnLoadMethod with
+        /// AfterAssembliesLoaded, for example) when the player needs it in a particular writable location. Null,
+        /// the default, means Application.persistentDataPath, or Application.temporaryCachePath when there is no
+        /// persistent data path; on Xbox the order is reversed. Nothing is written there unless a native crash
+        /// reporter is on.
+        /// </summary>
+        public static string ReplayDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// Experimental: the replay API and file format may change. True when replay is configured and supported
+        /// here, so frames are being kept and attached to reports. Replay is off by default; see CaptureReplay on
+        /// BugSplatOptions.
+        /// </summary>
+        public bool ReplayEnabled => replay != null;
+
+        /// <summary>
+        /// Experimental. True while replay capture is paused with PauseReplay.
+        /// </summary>
+        public bool ReplayPaused => replay?.Paused ?? false;
+
+        /// <summary>
+        /// Experimental. The start of the replay buffer: one replay.bsr blob holding the most recent frames,
+        /// in native memory that never moves and is never freed while the process runs. A crash handler can copy
+        /// ReplayBufferSize bytes from here raw at any time. A slot written during the copy fails its checksum,
+        /// which covers its sequence number and capture time as well as the image, so readers drop that one frame
+        /// rather than play it out of place. Copy while no frame is being written (GetReplaySnapshot does) to keep
+        /// every frame. IntPtr.Zero when replay is off.
+        /// </summary>
+        public IntPtr ReplayBuffer => replay?.Ring.Pointer ?? IntPtr.Zero;
+
+        /// <summary>
+        /// Experimental. The size of ReplayBuffer in bytes, or 0 when replay is off.
+        /// </summary>
+        public int ReplayBufferSize => replay?.Ring.Size ?? 0;
+
+        /// <summary>
+        /// Experimental. The file native crash reports attach, kept in step with ReplayBuffer, or null when no
+        /// native crash reporter needs one.
+        /// </summary>
+        public string ReplayFilePath => nativeReplaySinkPath;
+
+        /// <summary>
+        /// Experimental. Stop capturing replay frames. Replay takes screenshots of everything on the screen, so call
+        /// this while a screen shows personal data, such as chat, account or payment details. Frames already captured
+        /// are kept. Safe to call from any thread, and a no-op when replay is off.
+        /// </summary>
+        public void PauseReplay()
+        {
+            replay?.Pause();
+        }
+
+        /// <summary>
+        /// Experimental. Resume replay capture after PauseReplay.
+        /// </summary>
+        public void ResumeReplay()
+        {
+            replay?.Resume();
+        }
+
+        /// <summary>
+        /// Experimental. A consistent copy of ReplayBuffer, ready to attach to a report as replay.bsr, or null
+        /// when replay is off. Safe to call from any thread.
+        /// </summary>
+        public byte[] GetReplaySnapshot()
+        {
+            return replay?.Ring.Snapshot();
+        }
+
+        internal ReplayCapture replay;
+        private string nativeReplaySinkPath;
+
+        /// <summary>
+        /// Experimental. The directory for the breadcrumbs file that native crash reporters read, for every client
+        /// created after it is set. Null, the default, means Application.persistentDataPath, or
+        /// Application.temporaryCachePath when there is no persistent data path; on Xbox the order is reversed.
+        /// Nothing is written there unless breadcrumbs and a native crash reporter are on.
+        /// </summary>
+        public static string BreadcrumbsDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// Experimental. The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the latest
+        /// breadcrumbs, in native memory that never moves and is never freed while the
+        /// process runs. A crash handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format
+        /// rejects an entry torn by a write in progress. IntPtr.Zero when breadcrumbs are off, the default; see
+        /// CaptureBreadcrumbs on BugSplatOptions.
+        /// </summary>
+        public IntPtr BreadcrumbsBuffer => BreadcrumbsEnabled ? BreadcrumbStore.EnsureBuffer()?.Pointer ?? IntPtr.Zero : IntPtr.Zero;
+
+        /// <summary>
+        /// Experimental. The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
+        /// </summary>
+        public int BreadcrumbsBufferSize => BreadcrumbsEnabled ? BreadcrumbStore.EnsureBuffer()?.Size ?? 0 : 0;
+
+        /// <summary>
+        /// Experimental. The file native crash reports attach, kept in step with BreadcrumbsBuffer, or null when no
+        /// native crash reporter needs one.
+        /// </summary>
+        public string BreadcrumbsFilePath => nativeBreadcrumbSinkPath;
+
+        /// <summary>
+        /// Experimental. A consistent copy of BreadcrumbsBuffer, ready to attach to a report as
+        /// breadcrumbs.bsb, or null when breadcrumbs are off or none have been added. Safe to call from any
+        /// thread.
+        /// </summary>
+        public byte[] GetBreadcrumbsSnapshot()
+        {
+            return BreadcrumbsEnabled ? BreadcrumbStore.Snapshot() : null;
+        }
+
+        // The store is shared, so a client built without breadcrumbs must not read what another one captured.
+        private bool BreadcrumbsEnabled => breadcrumbSettings.Enabled && BreadcrumbStore.Enabled;
+
+        internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
+        private string nativeBreadcrumbSinkPath;
+        private ReplayMemorySink nativeBreadcrumbMemorySink;
+
         private IClientSettingsRepository clientSettings;
         internal IExceptionReporter exceptionReporter;
         internal IDotNetStandardFeedbackClient feedbackClient;
         private INativeCrashReportClient nativeCrashReportClient;
         private WebAssemblyCrashReporter webAssemblyCrashReporter;
+#if UNITY_WEBGL
+        internal WebGLExceptionClient webGLExceptionClient;
+#endif
         private bool nativeCrashReportingEnabled;
         private readonly List<string> nativeAttachmentPaths = new List<string>();
 
@@ -410,6 +535,10 @@ namespace BugSplatUnity
                 {
                     nativeCrashReportingEnabled = true;
 
+                    // Ahead of the seeded files: the native list is capped, and replay frames come last
+                    // so they are what is lost if it fills, not Player.log.
+                    SetNativePlayerLogAttachment(capturePlayerLog);
+
                     // Windows captures attachments at crash time, so after init is early enough.
                     foreach (var path in seededNativeAttachments)
                     {
@@ -435,8 +564,6 @@ namespace BugSplatUnity
                     RouteCoreClrFatalErrorsToBugSplat();
 #endif
 
-                    SetNativePlayerLogAttachment(capturePlayerLog);
-
                     BugSplat_PostAllCrashesAsync();
 #if !UNITY_GAMECORE
                     ReportWindowsWerStatus();
@@ -447,7 +574,7 @@ namespace BugSplatUnity
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #elif UNITY_WEBGL
             var webGLClientSettings = new WebGLClientSettingsRepository();
-            var webGLExceptionClient = new WebGLExceptionClient(database, application, version);
+            webGLExceptionClient = new WebGLExceptionClient(database, application, version);
             var webGLReporter = new WebGLReporter(webGLClientSettings, webGLExceptionClient);
             clientSettings = webGLClientSettings;
             exceptionReporter = webGLReporter;
@@ -589,6 +716,16 @@ namespace BugSplatUnity
 #else
             UseDotNetHandler(database, application, version, capturePlayerLog);
 #endif
+
+#if (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
+            DeleteLeftoverFiles(seededNativeAttachments);
+#elif (UNITY_STANDALONE_OSX || UNITY_IOS) && !UNITY_EDITOR
+            // Only once the reporter has started: until then the files may belong to a crash it hasn't read yet.
+            if (nativeCrashReportingEnabled)
+            {
+                DeleteLeftoverFiles(seededNativeAttachments);
+            }
+#endif
         }
 
         /// <summary>
@@ -666,6 +803,70 @@ namespace BugSplatUnity
             foreach (var fileInfo in persistentDataAttachments)
             {
                 nativeAttachments.Add(fileInfo.FullName);
+            }
+
+            // Registered before the native reporter starts, so a crash reported at the next launch
+            // picks up the file the crashed run left behind. Breadcrumbs come before replay, so on
+            // Windows the larger replay file is the one left out if the attachment list is full.
+            var breadcrumbSettings = BreadcrumbSettings.From(options);
+            if (breadcrumbSettings.Enabled && Instance != null && !Instance.breadcrumbSettings.Enabled)
+            {
+                // Breadcrumbs are shared by every client, and the initialized one decides what is captured.
+                breadcrumbSettings.Enabled = false;
+                Debug.LogWarning("BugSplat warning: breadcrumbs stay off for this client, because the client from BugSplat.Initialize has them off.");
+            }
+
+            IReplaySink nativeBreadcrumbSink = null;
+            if (breadcrumbSettings.Enabled)
+            {
+                // As for replay below: a bad BreadcrumbsDirectoryOverride must not stop reporting from starting.
+                try
+                {
+                    nativeBreadcrumbSink = FitNativeSink(CreateNativeBreadcrumbSink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog), "breadcrumbs");
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
+                }
+            }
+
+            // The buffer is shared and has one native sink. The initialized client's, a file or on WebGL the buffer's
+            // memory, already holds every breadcrumb.
+            if (nativeBreadcrumbSink != null && Instance != null && Instance.HasNativeBreadcrumbSink)
+            {
+                nativeBreadcrumbSink = null;
+            }
+
+            if (nativeBreadcrumbSink?.AttachmentPath != null)
+            {
+                nativeAttachments.Add(nativeBreadcrumbSink.AttachmentPath);
+            }
+
+            var replay = CreateReplay(options);
+            IReplaySink nativeReplaySink = null;
+            if (replay != null)
+            {
+                // A bad ReplayDirectoryOverride must not stop reporting from starting; frames stay in memory.
+                try
+                {
+                    nativeReplaySink = FitNativeReplaySink(CreateNativeReplaySink(options), NativeAttachmentLimit(options), CountOtherNativeAttachments(nativeAttachments, options.CapturePlayerLog));
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {ex.Message}");
+                }
+            }
+
+            // Only the initialized client records frames. Another client must not truncate the file it is writing, so
+            // that client's replay stays in memory.
+            if (nativeReplaySink?.AttachmentPath != null && nativeAttachmentPathComparer.Equals(nativeReplaySink.AttachmentPath, Instance?.nativeReplaySinkPath))
+            {
+                nativeReplaySink = null;
+            }
+
+            if (nativeReplaySink?.AttachmentPath != null)
+            {
+                nativeAttachments.Add(nativeReplaySink.AttachmentPath);
             }
 
             var bugSplat = new BugSplat(
@@ -746,7 +947,380 @@ namespace BugSplatUnity
                 }
             }
 
+            // Not before the constructor, which can throw: capture must not start for a client that was never created.
+            // The store is shared: once there is an initialized client its settings hold, and before that a client with
+            // breadcrumbs off leaves another client's capture alone.
+            if (breadcrumbSettings.Enabled && Instance == null)
+            {
+                breadcrumbSettings.Apply();
+            }
+
+            bugSplat.UseBreadcrumbs(breadcrumbSettings, nativeBreadcrumbSink);
+
+            if (replay != null)
+            {
+                bugSplat.UseReplay(replay, nativeReplaySink);
+            }
+
             return bugSplat;
+        }
+
+        // Deletes the breadcrumbs and replay files this client won't write.
+        // macOS and iOS read a crashed run's attachments at the next launch, from the paths that launch registers, so a
+        // file left by an earlier run would go with this run's crash if the feature is on again by then. Not for
+        // Android: its runs alternate files and the reporter may still be reading the last run's. A file this client
+        // attaches stays, and so does one another client in this process is writing. Breadcrumbs being on is not
+        // enough: a client without a native crash reporter keeps them in memory only, and the file is an earlier run's.
+        internal static void DeleteLeftoverFiles(IReadOnlyCollection<string> nativeAttachments)
+        {
+            if (BreadcrumbStore.FilePath == null)
+            {
+                DeleteLeftoverFile(BreadcrumbsDirectoryOverride, Bsb1.FileName, Bsb1.Magic, nativeAttachments);
+            }
+
+            if (Instance?.nativeReplaySinkPath == null)
+            {
+                DeleteLeftoverFile(ReplayDirectoryOverride, Bsr1.FileName, Bsr1.Magic, nativeAttachments);
+            }
+        }
+
+        private static void DeleteLeftoverFile(string directoryOverride, string fileName, byte[] magic, IReadOnlyCollection<string> nativeAttachments)
+        {
+            try
+            {
+                var root = ReplayCapture.FileSinkDirectory(directoryOverride, Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
+                var path = root != null ? NormalizeNativeAttachmentPath(Path.Combine(root, fileName)) : null;
+                if (File.Exists(path) && !nativeAttachments.Contains(path, nativeAttachmentPathComparer) && StartsWith(path, magic))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not delete {fileName} from an earlier run: {ex.Message}");
+            }
+        }
+
+        // The file names are plain, so a game may keep a file of its own under one of them. Only a file that starts
+        // the way BugSplat's does is deleted.
+        private static bool StartsWith(string path, byte[] magic)
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var start = new byte[magic.Length];
+                return file.Read(start, 0, start.Length) == start.Length && start.SequenceEqual(magic);
+            }
+        }
+
+        internal delegate bool ReplaySupportCheck(out string reason);
+
+        internal static ReplaySupportCheck IsReplaySupported = ReplayCapture.IsSupported;
+
+        internal const int WindowsNativeAttachmentLimit = 24;
+
+        private static int? NativeAttachmentLimit(BugSplatOptions options)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForWindows);
+#elif UNITY_GAMECORE && !UNITY_EDITOR
+            return NativeAttachmentLimit(options.UseNativeCrashReportingForXbox);
+#else
+            return null;
+#endif
+        }
+
+        internal static int? NativeAttachmentLimit(bool windowsReporterOn)
+        {
+            return windowsReporterOn ? WindowsNativeAttachmentLimit : (int?)null;
+        }
+
+        private static int CountOtherNativeAttachments(List<string> paths, bool capturePlayerLog)
+        {
+            var distinct = new HashSet<string>(paths, nativeAttachmentPathComparer);
+            var playerLog = NormalizeNativeAttachmentPath(Application.consoleLogPath);
+            if (capturePlayerLog && playerLog != null)
+            {
+                distinct.Add(playerLog);
+            }
+
+            return distinct.Count;
+        }
+
+        private static ReplayCapture CreateReplay(BugSplatOptions options)
+        {
+            if (!options.CaptureReplay)
+            {
+                return null;
+            }
+
+            if (!IsReplaySupported(out var reason))
+            {
+                Debug.Log($"BugSplat info: replay is off because {reason}.");
+                return null;
+            }
+
+            // Replay is optional, so a failure to allocate its memory must not stop reporting from starting.
+            try
+            {
+                return AllocateReplay(new ReplaySettings(
+                    options.ReplayIntervalMs,
+                    options.ReplayFrameCount,
+                    options.ReplaySlotCapacityKB,
+                    options.ReplayMaxSize));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: replay is off because its memory could not be allocated: {ex.Message}");
+                return null;
+            }
+        }
+
+        // Tests replace this to make the allocation fail.
+        internal static Func<ReplaySettings, ReplayCapture> AllocateReplay = settings => new ReplayCapture(settings);
+
+        // The single place that decides how native crash reports receive replay. Every bundled native
+        // reporter reads files today; one that can copy process memory returns new ReplayMemorySink(...) here.
+        internal static Func<BugSplatOptions, IReplaySink> CreateNativeReplaySink = DefaultNativeReplaySink;
+
+        private static IReplaySink DefaultNativeReplaySink(BugSplatOptions options)
+        {
+#if UNITY_EDITOR
+            return null;
+#elif UNITY_STANDALONE_WIN
+            return options.UseNativeCrashReportingForWindows ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_GAMECORE
+            return options.UseNativeCrashReportingForXbox ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_STANDALONE_OSX
+            return options.UseNativeCrashReportingForMac ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_IOS
+            return options.UseNativeCrashReportingForIos ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride) : null;
+#elif UNITY_ANDROID
+            return options.UseNativeCrashReportingForAndroid ? ReplayCapture.CreateFileSink(ReplayDirectoryOverride, alternateRuns: true) : null;
+#else
+            return null;
+#endif
+        }
+
+        internal static IReplaySink FitNativeReplaySink(IReplaySink sink, int? nativeAttachmentLimit, int otherNativeAttachments)
+        {
+            return FitNativeSink(sink, nativeAttachmentLimit, otherNativeAttachments, "replay");
+        }
+
+        internal static IReplaySink FitNativeSink(IReplaySink sink, int? nativeAttachmentLimit, int otherNativeAttachments, string feature)
+        {
+            if (sink?.AttachmentPath == null || nativeAttachmentLimit == null || otherNativeAttachments < nativeAttachmentLimit)
+            {
+                return sink;
+            }
+
+            Debug.LogWarning($"BugSplat warning: the native crash reporter takes at most {nativeAttachmentLimit} attachments and {otherNativeAttachments} are already in use, so {feature} is attached to C# exception reports only, not to native crash and hang reports.");
+            return null;
+        }
+
+        // The single place that decides how native crash reports receive breadcrumbs, as CreateNativeReplaySink does
+        // for replay.
+        internal static Func<BugSplatOptions, IReplaySink> CreateNativeBreadcrumbSink = DefaultNativeBreadcrumbSink;
+
+        private static IReplaySink DefaultNativeBreadcrumbSink(BugSplatOptions options)
+        {
+#if UNITY_EDITOR
+            return null;
+#elif UNITY_STANDALONE_WIN
+            return options.UseNativeCrashReportingForWindows ? CreateBreadcrumbFileSink() : null;
+#elif UNITY_GAMECORE
+            return options.UseNativeCrashReportingForXbox ? CreateBreadcrumbFileSink() : null;
+#elif UNITY_STANDALONE_OSX
+            return options.UseNativeCrashReportingForMac ? CreateBreadcrumbFileSink() : null;
+#elif UNITY_IOS
+            return options.UseNativeCrashReportingForIos ? CreateBreadcrumbFileSink() : null;
+#elif UNITY_ANDROID
+            return options.UseNativeCrashReportingForAndroid ? CreateBreadcrumbFileSink(alternateRuns: true) : null;
+#elif UNITY_WEBGL
+            return options.CaptureWebAssemblyCrashes ? new ReplayMemorySink(WebAssemblyCrashReporter.AddMemoryAttachment, Bsb1.FileName, WebAssemblyCrashReporter.RemoveMemoryAttachment) : null;
+#else
+            return null;
+#endif
+        }
+
+        // alternateRuns: see ReplayCapture.CreateFileSink.
+        internal static IReplaySink CreateBreadcrumbFileSink(string directoryOverride = null, bool alternateRuns = false)
+        {
+            var root = ReplayCapture.FileSinkDirectory(directoryOverride ?? BreadcrumbsDirectoryOverride,
+                Application.persistentDataPath, Application.temporaryCachePath, ReplayCapture.TemporaryCacheFirst);
+            if (root == null)
+            {
+                return null;
+            }
+
+            var path = alternateRuns ? ReplayCapture.AlternateRunPath(root, "BugSplatBreadcrumbs", Bsb1.FileName) : Path.Combine(root, Bsb1.FileName);
+            return new BreadcrumbFileSink(Path.GetFullPath(path));
+        }
+
+        internal void UseBreadcrumbs(BreadcrumbSettings settings, IReplaySink nativeSink)
+        {
+            breadcrumbSettings = settings;
+            if (settings.Enabled)
+            {
+                feedbackBreadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+                if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
+                {
+                    dotNetStandardExceptionReporter.breadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+                }
+#if UNITY_WEBGL
+                webGLExceptionClient.BreadcrumbsSnapshot = BreadcrumbStore.Snapshot;
+#endif
+            }
+
+            // As in UseReplay: no sink without a native reporter to read it. On WebGL that reporter is the
+            // WebAssembly crash reporter.
+            if (!nativeCrashReportingEnabled && webAssemblyCrashReporter == null && CreateNativeBreadcrumbSink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeBreadcrumbSink)
+            {
+                nativeSink = null;
+            }
+
+            nativeBreadcrumbSinkPath = nativeSink?.AttachmentPath;
+            nativeBreadcrumbMemorySink = nativeSink as ReplayMemorySink;
+            if (nativeSink == null)
+            {
+                return;
+            }
+
+            // The buffer has one native sink, so this client's replaces the one an earlier client attached.
+            var earlier = nativeBreadcrumbClient;
+            nativeBreadcrumbClient = this;
+            try
+            {
+                BreadcrumbStore.AttachSink(nativeSink);
+            }
+            catch (Exception ex)
+            {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                nativeBreadcrumbSinkPath = null;
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
+            }
+
+            if (earlier != null && earlier != this)
+            {
+                earlier.ForgetNativeBreadcrumbs(nativeSink);
+            }
+        }
+
+        private bool HasNativeBreadcrumbSink => nativeBreadcrumbSinkPath != null || nativeBreadcrumbMemorySink != null;
+
+        // Another client's sink has replaced this client's, and that client is the one that stops it from now on, so
+        // stopping this one later must not detach or unregister it. A different file is no longer kept up to date:
+        // native reports stop attaching it and it is deleted.
+        private void ForgetNativeBreadcrumbs(IReplaySink replacement)
+        {
+            if (nativeBreadcrumbSinkPath != null
+                && !nativeAttachmentPathComparer.Equals(NormalizeNativeAttachmentPath(nativeBreadcrumbSinkPath), NormalizeNativeAttachmentPath(replacement.AttachmentPath)))
+            {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                try
+                {
+                    if (File.Exists(nativeBreadcrumbSinkPath))
+                    {
+                        File.Delete(nativeBreadcrumbSinkPath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: could not delete {nativeBreadcrumbSinkPath}: {ex.Message}");
+                }
+            }
+
+            // A memory sink that replaces a memory sink registers the same memory under the same name.
+            if (!(replacement is ReplayMemorySink))
+            {
+                nativeBreadcrumbMemorySink?.Detach();
+            }
+
+            nativeBreadcrumbSinkPath = null;
+            nativeBreadcrumbMemorySink = null;
+        }
+
+        internal void UseReplay(ReplayCapture replay, IReplaySink nativeSink)
+        {
+            this.replay = replay;
+
+            // The sink is chosen before the native reporter starts. If it then fails to start, frames stay in memory
+            // for C# reports only. A replaced CreateNativeReplaySink is kept as given.
+            if (!nativeCrashReportingEnabled && CreateNativeReplaySink == (Func<BugSplatOptions, IReplaySink>)DefaultNativeReplaySink)
+            {
+                nativeSink = null;
+            }
+
+            nativeReplaySinkPath = nativeSink?.AttachmentPath;
+
+            if (exceptionReporter is DotNetStandardExceptionReporter dotNetStandardExceptionReporter)
+            {
+                dotNetStandardExceptionReporter.replaySnapshot = () => replay.Ring.Snapshot();
+            }
+
+            if (nativeSink == null)
+            {
+                return;
+            }
+
+            replay.PendingSink = nativeSink;
+
+            // Straight after native start, so a crash before the recorder's first frame can't carry the last run's frames.
+            if (!replay.TryAttachPendingSink(out var error))
+            {
+                DetachNativeLogFile(nativeReplaySinkPath);
+                nativeReplaySinkPath = null;
+                Debug.LogWarning($"BugSplat warning: native crash reports will not include replay: {error.Message}");
+            }
+        }
+
+        // For Shutdown: no more frames reach the native replay file, and native reports stop attaching it, so a
+        // later client (perhaps with replay off) never sends this client's frames.
+        internal void StopNativeReplay()
+        {
+            replay?.DetachSink();
+            if (nativeReplaySinkPath != null)
+            {
+                DetachNativeLogFile(nativeReplaySinkPath);
+                nativeReplaySinkPath = null;
+            }
+        }
+
+        // The client whose breadcrumbs native crash reports attach.
+        private static BugSplat nativeBreadcrumbClient;
+
+        // For Shutdown, as StopNativeReplay, and for Initialize with breadcrumbs off after an earlier client had them on:
+        // a later client with breadcrumbs off must not send this client's file. deleteFile also removes the file, which
+        // this run wrote, so a later launch with breadcrumbs on again can't attach it to a crash from this run.
+        internal void StopNativeBreadcrumbs(bool deleteFile = false)
+        {
+            if (!HasNativeBreadcrumbSink)
+            {
+                return;
+            }
+
+            nativeBreadcrumbClient = null;
+            BreadcrumbStore.DetachSink();
+            if (nativeBreadcrumbSinkPath != null)
+            {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                if (deleteFile)
+                {
+                    try
+                    {
+                        File.Delete(nativeBreadcrumbSinkPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"BugSplat warning: could not delete {nativeBreadcrumbSinkPath}: {ex.Message}");
+                    }
+                }
+
+                nativeBreadcrumbSinkPath = null;
+            }
+
+            // WebGL registers the buffer's memory, not a file.
+            nativeBreadcrumbMemorySink?.Detach();
+            nativeBreadcrumbMemorySink = null;
         }
 
         /// <summary>
@@ -833,6 +1407,8 @@ namespace BugSplatUnity
             return exceptionReporter.Post(exception, options, callback);
         }
 
+        internal Func<byte[]> feedbackBreadcrumbsSnapshot;
+
         /// <summary>
         /// Post user feedback to BugSplat
         /// </summary>
@@ -856,7 +1432,26 @@ namespace BugSplatUnity
                 yield break;
             }
 
-            var task = feedbackClient.PostFeedback(title, description, options);
+            var breadcrumbs = feedbackBreadcrumbsSnapshot;
+            var directory = breadcrumbs != null ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N")) : null;
+            var postOptions = breadcrumbs != null ? options?.Copy() ?? new ReportPostOptions() : options;
+            var task = Task.Run(async () =>
+            {
+                try
+                {
+                    if (breadcrumbs != null)
+                    {
+                        DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions);
+                    }
+
+                    return await feedbackClient.PostFeedback(title, description, postOptions);
+                }
+                finally
+                {
+                    // In the task, so it still runs if the coroutine is stopped.
+                    DotNetStandardExceptionReporter.DeleteTempDirectory(directory);
+                }
+            });
             while (!task.IsCompleted)
             {
                 yield return null;
@@ -1179,7 +1774,7 @@ namespace BugSplatUnity
                 if (IndexOfNativeAttachment(fullPath) >= 0) return;
 
                 nativeAttachmentPaths.Add(fullPath);
-                AddNativeAttachment(fullPath);
+                AddNativeAttachment(fullPath, isLog: true);
             }
         }
 
@@ -1272,10 +1867,19 @@ namespace BugSplatUnity
         }
 #endif
 
-        private void AddNativeAttachment(string path)
+        // isLog: on macOS and iOS a log file is attached as its last 10 MiB of text; any other file
+        // (the replay, persistent-data files) is attached whole. Other platforms attach every file whole.
+        private void AddNativeAttachment(string path, bool isLog = false)
         {
 #if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
-            _attachNativeLogFile(path);
+            if (isLog)
+            {
+                _attachNativeLogFile(path);
+            }
+            else
+            {
+                _attachNativeFile(path);
+            }
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
             BugSplat_AddAttachment(path);
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -1289,6 +1893,7 @@ namespace BugSplatUnity
         {
 #if (UNITY_IOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
             _detachNativeLogFile(path);
+            _detachNativeFile(path);
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
             BugSplat_RemoveAttachment(path);
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -1350,6 +1955,12 @@ namespace BugSplatUnity
 
         [DllImport(BridgeLib)]
         static extern void _detachNativeLogFile(string path);
+
+        [DllImport(BridgeLib)]
+        static extern void _attachNativeFile(string path);
+
+        [DllImport(BridgeLib)]
+        static extern void _detachNativeFile(string path);
 
 #elif (UNITY_STANDALONE_WIN || UNITY_GAMECORE) && !UNITY_EDITOR
         const string BugSplatDll = "BugSplat";
