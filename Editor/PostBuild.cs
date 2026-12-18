@@ -417,12 +417,7 @@ namespace BugSplatUnity.Editor
 			if (options.UseNativeCrashReporting &&
 				CopyRuntime("Linux", "x86_64", LinuxRuntimeFiles, buildDir, "Linux x86_64"))
 			{
-				var supportDir = Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64");
-				if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
-				{
-					Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog shows the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
-				}
-				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter, theme/ and the two bugsplat-logo PNGs with your game.");
+				CopyLinuxLogos(Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64"), buildDir);
 			}
 
 			if (!options.UploadDebugSymbolsForLinux)
@@ -440,6 +435,16 @@ namespace BugSplatUnity.Editor
 
 				Debug.Log("BugSplat. Linux symbols uploading completed.");
 			}, dumpSyms: true);
+		}
+
+		internal static void CopyLinuxLogos(string supportDir, string buildDir)
+		{
+			if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
+			{
+				Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog may show the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
+			}
+
+			Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship these with your game: BugSplatMonitor, BugSplatReporter, theme/ and each bugsplat-logo PNG that was copied.");
 		}
 
 		// Library/Bee/artifacts folder name prefixes, which have changed less across Unity versions than
