@@ -19,6 +19,10 @@ Mono and CoreCLR handle some faults themselves: a null dereference in C# becomes
 
 The helpers are executables inside your bundle, so they must be signed with your Developer ID (hardened runtime) along with the app before notarization — `codesign --deep` or an explicit pass over `Contents/Helpers` both work. `BugSplatMonitor` needs no entitlements of its own.
 
+Unity signs the player ad hoc when it builds it, and BugSplat copies the helpers in afterwards without signing the app again. Until you sign the app, `codesign --verify` reports `a sealed resource is missing or invalid` for it. The build still runs on the Mac that built it, and signing for distribution replaces the ad hoc signature.
+
+An explicit pass has to sign the two files in `Contents/Helpers/theme` as well as `BugSplatMonitor` and `BugSplatReporter.app`. `codesign` treats every file under `Contents/Helpers` as code, so signing the app while a file there is unsigned stops with `code object is not signed at all`.
+
 **Mac App Store / App Sandbox:** the sandbox denies the Mach handshake the out-of-process monitor uses. Sandboxed builds are not supported by this version; leave `UseNativeCrashReporting` off for them and rely on managed exception reporting.
 
 ## Hang detection
