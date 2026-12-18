@@ -10,17 +10,6 @@ For IL2CPP builds, BugSplat also copies `LineNumberMappings.json` into the Xcode
 
 Unity does not write a `Player.log` on iOS — log output goes to the device console, which Xcode and Console.app show — so `CapturePlayerLog` has no effect on iOS reports. To attach your own log file to native iOS crash reports, see [Attachments](#attachments).
 
-### Symbol Upload Build Phase
-
-With `UploadDebugSymbolsForIos` on, the Unity build writes `bugsplat-upload-symbols.sh` into the Xcode project and adds an **Upload symbols to BugSplat** build phase that runs it. Every export rewrites the script, so it always uploads under the current version. If you check the Xcode project into version control, check in the script too.
-
-**If you export with Append, or keep the Xcode project in version control, delete the old phase once.** BugSplat for Unity 5.2.0 and older put the whole script in a build phase named **Upload dSYM files to BugSplat**. That phase stays in an existing Xcode project and keeps uploading under the version it was exported with. The Unity build logs a warning while it's there. To remove it, do one of these:
-
-- In Xcode, select the project, then the **Unity-iPhone** target, open **Build Phases**, and delete **Upload dSYM files to BugSplat**.
-- Export again from Unity with **Replace**. This also discards any other change you made to the Xcode project.
-
-A phase generated before 5.0.0 contains your Client ID and Secret in plain text, so rotate them if the project was ever shared or committed.
-
 ## Attachments
 
 `PersistentDataFileAttachmentPaths` and `AttachNativeLogFile` work as on the other platforms; the SDK records the attachment list per session, and the next-launch import copies the files into the report.
@@ -46,3 +35,14 @@ Set `UploadDebugSymbolsForIos` to add an Xcode build phase that uploads the dSYM
 
 > [!NOTE]
 > Unity's Xcode project has a `Generate dSYM for archive, and strip` build phase. BugSplat's upload phase is inserted after it, so the dSYM exists when the upload runs; on the first build after export, check the build log to confirm the order.
+
+### Symbol Upload Build Phase
+
+With `UploadDebugSymbolsForIos` on, the Unity build writes `bugsplat-upload-symbols.sh` into the Xcode project and adds an **Upload symbols to BugSplat** build phase that runs it. Every export rewrites the script, so it always uploads under the current version. If you check the Xcode project into version control, check in the script too.
+
+**If you export with Append, or keep the Xcode project in version control, delete the old phase once.** BugSplat for Unity 5.2.0 and older put the whole script in a build phase named **Upload dSYM files to BugSplat**. That phase stays in an existing Xcode project and keeps uploading under the version it was exported with. The Unity build logs a warning while it's there. To remove it, do one of these:
+
+- In Xcode, select the project, then the **Unity-iPhone** target, open **Build Phases**, and delete **Upload dSYM files to BugSplat**.
+- Export again from Unity with **Replace**. This also discards any other change you made to the Xcode project.
+
+A phase generated before 5.0.0 contains your Client ID and Secret in plain text, so rotate them if the project was ever shared or committed.
