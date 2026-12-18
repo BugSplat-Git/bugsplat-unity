@@ -109,7 +109,7 @@ bugsplat.Attributes["level"] = "3";
 bugsplat.Attributes.Remove("level");
 ```
 
-On every platform with native crash reporting the attribute is gone from later native crash reports. `SetNativeAttribute` and `RemoveNativeAttribute` change the native reporter directly, without touching `Attributes` or managed posts.
+On every platform with native crash reporting the attribute is gone from later native crash reports. `SetNativeAttribute` and `RemoveNativeAttribute` change the native reporter directly, without touching `Attributes`.
 
 `Attributes` can be read and changed from any thread.
 
