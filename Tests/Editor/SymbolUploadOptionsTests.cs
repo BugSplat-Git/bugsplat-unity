@@ -119,6 +119,7 @@ namespace BugSplatUnity.EditorTests
 			var script = BuildPostprocessors.GetIosUploadScript("fred", "My Game", "1.2.3", ".bugsplat/credentials/fred.sh");
 
 			StringAssert.Contains("--files \"**/*.dSYM\" \\\n    --directory \"${BUILT_PRODUCTS_DIR}\" \\\n    --dump-syms\n", script);
+			Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(script, "\\s--dump-syms\\s").Count, "only the dSYM upload passes --dump-syms");
 			StringAssert.EndsWith(
 				$"--files \"{BuildPostprocessors.IosLineNumberMappingsName}\" \\\n        --directory \"${{PROJECT_DIR}}\"\nfi", script);
 		}
