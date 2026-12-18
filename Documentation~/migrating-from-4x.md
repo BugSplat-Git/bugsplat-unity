@@ -32,7 +32,7 @@ Open every `BugSplatOptions` asset once after upgrading. Unity keeps the fields 
 - **Linux** gains native crash reporting: `BugSplatMonitor`, `BugSplatReporter` and `theme/` next to the player.
 - **Android** ships `libbugsplat.so` and `libBugSplatMonitor.so` instead of the `bugsplat-android` AAR; there is no Java API to call.
 - **iOS** links `libbugsplat.a` instead of `BugSplat.xcframework`.
-- Symbols for macOS, Linux, iOS and Android are uploaded as Breakpad `.sym` files (`symbol-upload --dumpSyms`); Windows keeps PDBs.
+- Symbols for macOS, Linux, iOS and Android are uploaded as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`); Windows keeps PDBs.
 
 ## Initialization
 

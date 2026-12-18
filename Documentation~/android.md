@@ -28,4 +28,4 @@ Set `HangDetectionTimeoutMs` to have the SDK's watchdog report a stalled Unity m
 
 ## Symbols
 
-`UploadDebugSymbolsForAndroid` uploads the `.so` files from Unity's `symbols.zip` as Breakpad `.sym` files (`symbol-upload --dumpSyms`). It is skipped when **Export Project** is enabled or **Debug Symbols** is **None**. See [Symbol Upload](symbol-upload.md) for credentials.
+`UploadDebugSymbolsForAndroid` uploads the `.so` files from Unity's `symbols.zip` as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`). It is skipped when **Export Project** is enabled or **Debug Symbols** is **None**. See [Symbol Upload](symbol-upload.md) for credentials.

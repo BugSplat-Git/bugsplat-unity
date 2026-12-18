@@ -19,4 +19,4 @@ Linux has no portable main loop for the SDK to probe, so the heartbeat BugSplat 
 
 ## Symbols
 
-Set `UploadDebugSymbolsForLinux` to upload the build's `.so`, `.debug` and player binaries as Breakpad `.sym` files (`symbol-upload --dumpSyms`). Build with debug symbols enabled so the `.debug` files exist. See [Symbol Upload](symbol-upload.md) for credentials.
+Set `UploadDebugSymbolsForLinux` to upload the build's `.so`, `.debug` and player binaries as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`). Build with debug symbols enabled so the `.debug` files exist. See [Symbol Upload](symbol-upload.md) for credentials.

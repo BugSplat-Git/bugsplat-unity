@@ -52,4 +52,4 @@ bugsplat-native does not run inside the Unity editor, and WebGL has no native co
 
 ## Symbols
 
-Windows keeps uploading `.pdb`, `.dll` and `.exe` files. Every other platform is symbolicated from Breakpad `.sym` files, which `symbol-upload --dumpSyms` produces from dSYMs, ELF debug files and `.so` files, so the macOS, Linux, iOS and Android uploads all pass `--dumpSyms`. IL2CPP's `LineNumberMappings.json` is uploaded on Windows, macOS and iOS as before.
+Windows keeps uploading `.pdb`, `.dll` and `.exe` files. Every other platform is symbolicated from Breakpad `.sym` files, which `bugsplat symbols upload --dump-syms` produces from dSYMs, ELF debug files and `.so` files, so the macOS, Linux, iOS and Android uploads all pass `--dump-syms`. IL2CPP's `LineNumberMappings.json` is uploaded on Windows, macOS and iOS as before.

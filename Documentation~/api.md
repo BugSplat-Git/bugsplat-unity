@@ -109,7 +109,7 @@ bugsplat.Attributes["level"] = "3";
 bugsplat.Attributes.Remove("level");
 ```
 
-On every platform with native crash reporting the attribute is gone from later native crash reports. On Xbox that needs the BugSplat Xbox package's `BugSplat.dll` to come from bugsplat-windows 9.6.0 or newer; with an older one the attribute stays on native crash reports with an empty value, and BugSplat logs a warning the first time. `SetNativeAttribute` and `RemoveNativeAttribute` change the native reporter directly, without touching `Attributes` or managed posts.
+On every platform with native crash reporting the attribute is gone from later native crash reports. `SetNativeAttribute` and `RemoveNativeAttribute` change the native reporter directly, without touching `Attributes` or managed posts.
 
 `Attributes` can be read and changed from any thread.
 
