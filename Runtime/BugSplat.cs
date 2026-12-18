@@ -830,8 +830,9 @@ namespace BugSplatUnity
                 }
             }
 
-            // The buffer is shared and has one file. The initialized client's file already holds every breadcrumb.
-            if (nativeBreadcrumbSink?.AttachmentPath != null && Instance?.nativeBreadcrumbSinkPath != null)
+            // The buffer is shared and has one native sink. The initialized client's, a file or on WebGL the buffer's
+            // memory, already holds every breadcrumb.
+            if (nativeBreadcrumbSink != null && Instance != null && Instance.HasNativeBreadcrumbSink)
             {
                 nativeBreadcrumbSink = null;
             }
@@ -1183,6 +1184,8 @@ namespace BugSplatUnity
                 return;
             }
 
+            // The buffer has one native sink, so this client's replaces the one an earlier client attached.
+            var earlier = nativeBreadcrumbClient;
             nativeBreadcrumbClient = this;
             try
             {
@@ -1194,6 +1197,45 @@ namespace BugSplatUnity
                 nativeBreadcrumbSinkPath = null;
                 Debug.LogWarning($"BugSplat warning: native crash reports will not include breadcrumbs: {ex.Message}");
             }
+
+            if (earlier != null && earlier != this)
+            {
+                earlier.ForgetNativeBreadcrumbs(nativeSink);
+            }
+        }
+
+        private bool HasNativeBreadcrumbSink => nativeBreadcrumbSinkPath != null || nativeBreadcrumbMemorySink != null;
+
+        // Another client's sink has replaced this client's, and that client is the one that stops it from now on, so
+        // stopping this one later must not detach or unregister it. A different file is no longer kept up to date:
+        // native reports stop attaching it and it is deleted.
+        private void ForgetNativeBreadcrumbs(IReplaySink replacement)
+        {
+            if (nativeBreadcrumbSinkPath != null
+                && !nativeAttachmentPathComparer.Equals(NormalizeNativeAttachmentPath(nativeBreadcrumbSinkPath), NormalizeNativeAttachmentPath(replacement.AttachmentPath)))
+            {
+                DetachNativeLogFile(nativeBreadcrumbSinkPath);
+                try
+                {
+                    if (File.Exists(nativeBreadcrumbSinkPath))
+                    {
+                        File.Delete(nativeBreadcrumbSinkPath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"BugSplat warning: could not delete {nativeBreadcrumbSinkPath}: {ex.Message}");
+                }
+            }
+
+            // A memory sink that replaces a memory sink registers the same memory under the same name.
+            if (!(replacement is ReplayMemorySink))
+            {
+                nativeBreadcrumbMemorySink?.Detach();
+            }
+
+            nativeBreadcrumbSinkPath = null;
+            nativeBreadcrumbMemorySink = null;
         }
 
         internal void UseReplay(ReplayCapture replay, IReplaySink nativeSink)
@@ -1250,7 +1292,7 @@ namespace BugSplatUnity
         // this run wrote, so a later launch with breadcrumbs on again can't attach it to a crash from this run.
         internal void StopNativeBreadcrumbs(bool deleteFile = false)
         {
-            if (nativeBreadcrumbSinkPath == null && nativeBreadcrumbMemorySink == null)
+            if (!HasNativeBreadcrumbSink)
             {
                 return;
             }

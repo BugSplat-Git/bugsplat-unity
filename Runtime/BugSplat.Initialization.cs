@@ -114,6 +114,8 @@ namespace BugSplatUnity
                 runtime.Detach();
                 runtime.BugSplat?.StopNativeReplay();
                 runtime.BugSplat?.StopNativeBreadcrumbs();
+                // A client created before or after this one may be the one whose breadcrumbs native crash reports attach.
+                nativeBreadcrumbClient?.StopNativeBreadcrumbs();
                 BreadcrumbStore.Disable();
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }

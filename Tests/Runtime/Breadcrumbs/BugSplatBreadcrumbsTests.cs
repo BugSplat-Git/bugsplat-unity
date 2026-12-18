@@ -232,6 +232,95 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             CollectionAssert.DoesNotContain(messages, "After");
         }
 
+        [Test]
+        public void Shutdown_ShouldStopAnEarlierClientsNativeAttachment([Values] bool memorySink)
+        {
+            string unregistered = null;
+            var created = 0;
+            // Only the first client gets a sink, as when the initialized client has no native crash reporter.
+            BugSplat.CreateNativeBreadcrumbSink = _ => created++ > 0
+                ? null
+                : memorySink
+                    ? new ReplayMemorySink((name, data, size) => true, Bsb1.FileName, name => unregistered = name)
+                    : BugSplat.CreateBreadcrumbFileSink(directory);
+            var earlier = BugSplat.CreateFromOptions(options);
+            var initialized = BugSplat.Initialize(options);
+            Assert.AreEqual(!memorySink, earlier.BreadcrumbsFilePath != null);
+            Assert.IsNull(initialized.BreadcrumbsFilePath);
+
+            BugSplat.Shutdown();
+
+            Assert.AreEqual(memorySink ? Bsb1.FileName : null, unregistered);
+            Assert.IsNull(earlier.BreadcrumbsFilePath, "native crash reports no longer attach the file");
+        }
+
+        [Test]
+        public void CreateFromOptions_AfterAnotherClient_ShouldTakeOverItsNativeSink([Values] bool memorySink)
+        {
+            var registered = 0;
+            var unregistered = 0;
+            BugSplat.CreateNativeBreadcrumbSink = _ => memorySink
+                ? new ReplayMemorySink((name, data, size) => { registered++; return true; }, Bsb1.FileName, name => unregistered++)
+                : BugSplat.CreateBreadcrumbFileSink(directory);
+            var earlier = BugSplat.CreateFromOptions(options);
+            var sut = BugSplat.CreateFromOptions(options);
+
+            // The earlier client has no sink left to stop, so this leaves the later client's attached.
+            earlier.StopNativeBreadcrumbs();
+            BugSplatBreadcrumbs.Add("After the earlier client stopped");
+
+            Assert.IsNull(earlier.BreadcrumbsFilePath);
+            if (memorySink)
+            {
+                Assert.AreEqual(2, registered);
+                Assert.AreEqual(0, unregistered);
+            }
+            else
+            {
+                var messages = Bsb1Reader.Read(ReadShared(sut.BreadcrumbsFilePath)).Entries.Select(e => e.Message).ToArray();
+                CollectionAssert.Contains(messages, "After the earlier client stopped");
+            }
+        }
+
+        [Test]
+        public void CreateFromOptions_AfterAClientWithAnotherFile_ShouldDeleteTheFileNoLongerKeptUpToDate()
+        {
+            var other = directory + "-other";
+            var created = 0;
+            BugSplat.CreateNativeBreadcrumbSink = _ => BugSplat.CreateBreadcrumbFileSink(created++ == 0 ? other : directory);
+            try
+            {
+                var earlier = BugSplat.CreateFromOptions(options);
+                var stale = earlier.BreadcrumbsFilePath;
+                Assert.True(File.Exists(stale));
+
+                var sut = BugSplat.CreateFromOptions(options);
+
+                Assert.False(File.Exists(stale));
+                Assert.IsNull(earlier.BreadcrumbsFilePath);
+                Assert.True(File.Exists(sut.BreadcrumbsFilePath));
+            }
+            finally
+            {
+                if (Directory.Exists(other))
+                {
+                    Directory.Delete(other, true);
+                }
+            }
+        }
+
+        [Test]
+        public void CreateFromOptions_WhileTheInitializedClientHasAMemorySink_ShouldNotRegisterAnother()
+        {
+            var registered = 0;
+            BugSplat.CreateNativeBreadcrumbSink = _ => new ReplayMemorySink((name, data, size) => { registered++; return true; }, Bsb1.FileName, name => { });
+            BugSplat.Initialize(options);
+
+            BugSplat.CreateFromOptions(options);
+
+            Assert.AreEqual(1, registered);
+        }
+
         static IEnumerator ShouldCaptureAndAttachNothing(BugSplat sut)
         {
             var filtered = 0;
