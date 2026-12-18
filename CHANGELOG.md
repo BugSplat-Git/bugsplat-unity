@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **macOS and iOS native crash reports attach binary files whole.** Every native attachment used to be read as a log, keeping only its last 10 MB as text, so a larger file from `PersistentDataFileAttachmentPaths` lost its beginning. Only files attached with `AttachNativeLogFile`, including `Player.log`, are still cut to their last 10 MB.
+- **C# exception reports and feedback are posted on Android 11.** Android 11 starts an app with a temp folder the app can't write: `Path.GetTempPath()` is `/data/local/tmp`. A report is written to the temp folder before it uploads, so the post failed with an `UnauthorizedAccessException` and nothing was sent. At startup on Android, BugSplat now tries to create a folder under `Path.GetTempPath()`. If that fails, BugSplat sets the `TMPDIR` environment variable of your game's process to `Application.temporaryCachePath`. From then on `Path.GetTempPath()` returns your app's cache folder, for BugSplat and for any other code in your game that asks for a temp folder. A temp folder that works is left as it is, so nothing changes on Android 13, where each app already has a temp folder it can write. Native crash reports were not affected ([#316](https://github.com/BugSplat-Git/bugsplat-unity/issues/316)).
 
 ## [5.2.0] - 2026-12-12
 
