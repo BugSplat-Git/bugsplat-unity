@@ -1,5 +1,7 @@
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Settings;
+using BugSplatUnity.Runtime.Replay;
 using System;
 using System.Collections;
 using System.IO;
@@ -21,6 +23,10 @@ namespace BugSplatUnity.Runtime.Reporter
         private IDotNetStandardExceptionClient exceptionClient;
 
         internal IReportUploadGuardService reportUploadGuardService;
+
+        internal Func<byte[]> replaySnapshot;
+
+        internal Func<byte[]> breadcrumbsSnapshot;
 
         public DotNetStandardExceptionReporter(
             IClientSettingsRepository clientSettings,
@@ -44,6 +50,8 @@ namespace BugSplatUnity.Runtime.Reporter
                 });
                 yield break;
             }
+
+            BreadcrumbStore.AddReport(logMessage);
 
             var options = new ReportPostOptions();
             options.SetNullOrEmptyValues(clientSettings);
@@ -69,7 +77,10 @@ namespace BugSplatUnity.Runtime.Reporter
                 yield break;
             }
 
-            options = options ?? new ReportPostOptions();
+            BreadcrumbStore.AddReport(exception.GetType().Name, exception.Message);
+
+            // A copy, so overlapping posts with one options instance don't share its generated attachments.
+            options = options?.Copy() ?? new ReportPostOptions();
             options.SetSuppressedReportCount(suppressedCount);
 
             yield return Post(stackTrace, options, callback);
@@ -243,12 +254,38 @@ namespace BugSplatUnity.Runtime.Reporter
                 }
             }
 
+            var snapshot = replaySnapshot;
+            var breadcrumbs = breadcrumbsSnapshot;
+            var replayDirectory = snapshot != null || breadcrumbs != null
+                ? Path.Combine(Path.GetTempPath(), "bugsplat-unity", Guid.NewGuid().ToString("N"))
+                : null;
+
+            // The blobs go on a copy, so reports posted at the same time with one options instance each send their own.
+            var postOptions = replayDirectory != null ? options.Copy() : options;
             var task = Task.Run(
                 async () =>
                 {
-                    var result = await exceptionClient.Post(stackTrace, options);
-                    var contents = await result.Content.ReadAsStringAsync();
-                    return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
+                    try
+                    {
+                        if (snapshot != null)
+                        {
+                            AddBlobAttachment(snapshot, replayDirectory, Bsr1.FileName, postOptions);
+                        }
+
+                        if (breadcrumbs != null)
+                        {
+                            AddBlobAttachment(breadcrumbs, replayDirectory, Bsb1.FileName, postOptions);
+                        }
+
+                        var result = await exceptionClient.Post(stackTrace, postOptions);
+                        var contents = await result.Content.ReadAsStringAsync();
+                        return new KeyValuePair<System.Net.HttpStatusCode, string>(result.StatusCode, contents);
+                    }
+                    finally
+                    {
+                        // Here rather than after the wait below, which never resumes if the coroutine is stopped.
+                        DeleteTempDirectory(replayDirectory);
+                    }
                 }
             );
 
@@ -285,6 +322,43 @@ namespace BugSplatUnity.Runtime.Reporter
                     Exception = stackTrace,
                     Message = $"BugSplat upload failed with exception: {ex}",
                 });
+            }
+        }
+
+        // The upload client only zips files, so in-memory blobs are written out once, at send time.
+        internal static void AddBlobAttachment(Func<byte[]> snapshot, string directory, string fileName, IReportPostOptions options)
+        {
+            try
+            {
+                var blob = snapshot();
+                if (blob == null)
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(directory);
+                var file = new FileInfo(Path.Combine(directory, fileName));
+                File.WriteAllBytes(file.FullName, blob);
+                options.AdditionalAttachments.Add(file);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not attach {fileName}: {ex.Message}");
+            }
+        }
+
+        internal static void DeleteTempDirectory(string directory)
+        {
+            try
+            {
+                if (directory != null && Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: could not delete {directory}: {ex.Message}");
             }
         }
 

@@ -1,0 +1,19 @@
+{
+  "description": "N=20, C=4 KiB, no frames written yet.",
+  "valid": true,
+  "header": {
+    "slotCount": 20,
+    "slotCapacity": 4096,
+    "intervalMs": 1000,
+    "maxWidth": 640,
+    "maxHeight": 360,
+    "sdk": "unity",
+    "sdkVersion": "1.2.3",
+    "contentType": 1,
+    "sessionStartMicros": 1796688000000000,
+    "dataOffset": 4096,
+    "totalSize": 86016
+  },
+  "frames": [],
+  "invalidSlots": 0
+}

@@ -10,6 +10,8 @@ namespace BugSplatUnity.RuntimeTests.Client.Fakes
     {
         public string Url { get; private set; }
         public Dictionary<string, string> FormData { get; private set; }
+        public string FileName { get; private set; }
+        public byte[] File { get; private set; }
 
         private readonly IUnityWebRequest _postReturnValue;
 
@@ -29,6 +31,13 @@ namespace BugSplatUnity.RuntimeTests.Client.Fakes
             FormData = formData;
 
             return _postReturnValue;
+        }
+
+        public IUnityWebRequest Post(string url, Dictionary<string, string> formData, string fileName, byte[] file)
+        {
+            FileName = fileName;
+            File = file;
+            return Post(url, formData);
         }
     }
 
