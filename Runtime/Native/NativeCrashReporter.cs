@@ -199,7 +199,7 @@ namespace BugSplatUnity.Runtime.Native
 			try
 			{
 				BugSplatNative.bugsplat_options_set_sdk(o, SdkInfo.Name, SdkInfo.Version);
-				BugSplatNative.bugsplat_options_set_breadcrumbs(o, breadcrumbs ? 1 : 0, 0, 0);
+				BugSplatNative.bugsplat_options_set_breadcrumbs(o, breadcrumbs ? 1 : 0, 0);
 			}
 			catch (EntryPointNotFoundException)
 			{

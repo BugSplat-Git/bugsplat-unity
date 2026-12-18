@@ -81,7 +81,7 @@ namespace BugSplatUnity.Runtime.Native
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_attribute(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_add_attachment(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_sdk(IntPtr o, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string version);
-		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_breadcrumbs(IntPtr o, int enabled, uint breadcrumbSlots, uint logSlots);
+		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern void bugsplat_options_set_breadcrumbs(IntPtr o, int enabled, uint slots);
 
 		// ---- lifecycle ----
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_init(IntPtr options);
@@ -122,7 +122,6 @@ namespace BugSplatUnity.Runtime.Native
 		// Blittable on purpose: callers pass NUL-terminated UTF-8 they encoded into stack memory, so
 		// adding a breadcrumb allocates nothing.
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_breadcrumb_ex(ref byte category, int level, ref byte message, ref byte dataJson);
-		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_add_log_line(ref byte category, int level, ref byte message, ref byte dataJson);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern long bugsplat_session_clock_us();
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_begin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight);
 		[DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int bugsplat_replay_add_frame(byte[] jpeg, UIntPtr size, uint width, uint height, long captureTimeUs);

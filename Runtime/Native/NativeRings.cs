@@ -40,7 +40,7 @@ namespace BugSplatUnity.Runtime.Native
 		internal const int MessageBytes = 480;
 		internal const int DataBytes = 480;
 
-		private static readonly byte[] logCategory = { (byte)'u', (byte)'n', (byte)'i', (byte)'t', (byte)'y', 0 };
+		private static readonly byte[] logCategory = { (byte)'l', (byte)'o', (byte)'g', 0 };
 
 		private static volatile int breadcrumbs = Unknown;
 		private static volatile bool replayCapable;
@@ -331,7 +331,7 @@ namespace BugSplatUnity.Runtime.Native
 					ref MemoryMarshal.GetReference(message), ref MemoryMarshal.GetReference(data));
 
 			public int AddLogLine(ReadOnlySpan<byte> category, int level, ReadOnlySpan<byte> message, ReadOnlySpan<byte> data) =>
-				BugSplatNative.bugsplat_add_log_line(ref MemoryMarshal.GetReference(category), level,
+				BugSplatNative.bugsplat_add_breadcrumb_ex(ref MemoryMarshal.GetReference(category), level,
 					ref MemoryMarshal.GetReference(message), ref MemoryMarshal.GetReference(data));
 
 			public int ReplayBegin(uint slotCount, uint slotCapacity, uint intervalMs, uint maxWidth, uint maxHeight) =>

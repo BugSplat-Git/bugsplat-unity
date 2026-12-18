@@ -218,7 +218,7 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             BreadcrumbStore.AddLogLine("exception", LogType.Exception);
 
             CollectionAssert.AreEqual(new[] { "warning", "error", "assert", "exception" }, rings.Entries.Select(e => e.Message).ToArray());
-            Assert.True(rings.Entries.All(e => e.IsLogLine && e.Category == "unity"));
+            Assert.True(rings.Entries.All(e => e.IsLogLine && e.Category == "log"));
             CollectionAssert.AreEqual(new[] { 2, 3, 3, 3 }, rings.Entries.Select(e => e.Level).ToArray());
         }
 

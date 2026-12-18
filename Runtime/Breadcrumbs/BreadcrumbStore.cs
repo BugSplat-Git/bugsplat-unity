@@ -7,7 +7,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 {
     internal static class BreadcrumbStore
     {
-        internal const string LogCategory = "unity";
+        internal const string LogCategory = "log";
         internal const string ErrorCategory = "error";
 
         private static volatile bool enabled = true;
