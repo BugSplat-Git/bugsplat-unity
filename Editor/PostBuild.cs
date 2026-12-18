@@ -462,7 +462,7 @@ namespace BugSplatUnity.Editor
 		{
 			if (PlayerSettings.GetScriptingBackend(target) != ScriptingImplementation.IL2CPP)
 			{
-				Debug.Log($"BugSplat: no LineNumberMappings.json, as expected for a Mono build. C# line numbers in native {platform} crash reports need IL2CPP.");
+				Debug.Log($"BugSplat: no LineNumberMappings.json, as expected for a build that does not use IL2CPP. C# line numbers in native {platform} crash reports need IL2CPP.");
 				return;
 			}
 
