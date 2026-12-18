@@ -491,6 +491,38 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
         }
 
         [Test]
+        public void Add_HeldInBeforeAddWhileCaptureStops_ShouldNotCreateTheBuffer()
+        {
+            BreadcrumbStore.ResetForTests();
+            new BreadcrumbSettings { Enabled = true }.Apply();
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            BreadcrumbStore.BeforeAdd = entry =>
+            {
+                held.Set();
+                release.Wait(5000);
+                return true;
+            };
+            try
+            {
+                // The first breadcrumb of the run: the buffer is created when it is written, after BeforeAdd.
+                var worker = Task.Run(() => BugSplatBreadcrumbs.Add("Held"));
+                Assert.True(held.Wait(5000));
+                Assert.IsNull(BreadcrumbStore.Buffer);
+
+                BreadcrumbStore.Disable();
+                release.Set();
+                Assert.True(worker.Wait(5000));
+
+                Assert.IsNull(BreadcrumbStore.Buffer);
+            }
+            finally
+            {
+                BreadcrumbStore.ResetForTests();
+            }
+        }
+
+        [Test]
         public void AddReport_WhileBreadcrumbsOrReportsAreOff_ShouldNotAllocate([Values] bool breadcrumbs)
         {
             BreadcrumbStore.ResetForTests();

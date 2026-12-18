@@ -69,6 +69,13 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         public static BreadcrumbBuffer EnsureBuffer()
         {
+            return EnsureBuffer(null);
+        }
+
+        // started is the value of epoch a breadcrumb began under. If capture has been configured or stopped since, no
+        // buffer is created for it, so one that was waiting in BeforeAdd allocates nothing after capture stops.
+        private static BreadcrumbBuffer EnsureBuffer(int? started)
+        {
             var current = buffer;
             if (current != null)
             {
@@ -77,7 +84,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             lock (createGate)
             {
-                if (buffer == null)
+                if (buffer == null && (!started.HasValue || started.Value == epoch))
                 {
                     try
                     {
@@ -236,7 +243,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private static void Write(byte level, string category, string message, IReadOnlyDictionary<string, string> data, int started)
         {
-            var target = EnsureBuffer();
+            var target = EnsureBuffer(started);
             if (target == null)
             {
                 return;
