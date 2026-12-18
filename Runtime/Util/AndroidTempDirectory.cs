@@ -14,6 +14,10 @@ namespace BugSplatUnity.Runtime.Util
     ///
     /// TMPDIR belongs to the whole process: once it is set here, other code in the app that asks for a temp
     /// folder gets the new one too. So a temp path that works is left as it is, whoever set it.
+    ///
+    /// Checked in IL2CPP players, which read the variables on every call. Unity's Mono keeps the first temp
+    /// path it returns, and the check below asks for it, so in a Mono player setting TMPDIR is not expected
+    /// to change Path.GetTempPath(). No Mono player was run.
     /// </summary>
     internal static class AndroidTempDirectory
     {
