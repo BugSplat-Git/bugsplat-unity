@@ -188,7 +188,9 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         }
 
         // A Unity log message for an exception reads "Type: message". Only the type is kept: the rest is log text, which
-        // CaptureLogMessages and a BeforeAdd that checks for category "log" must be able to leave out.
+        // CaptureLogMessages and a BeforeAdd that checks for category "log" must be able to leave out. Text logged with
+        // LogType.Exception can start with anything, so the part before the colon is kept only if it reads as the name
+        // of an exception type.
         public static void AddReport(string logMessage)
         {
             // Checked here too, so that nothing is parsed or allocated while either is off.
@@ -199,8 +201,28 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             var text = logMessage ?? string.Empty;
             var colon = text.IndexOf(": ", StringComparison.Ordinal);
-            var type = colon > 0 ? text.Substring(0, colon) : string.Empty;
-            AddReport(type.Length == 0 || type.IndexOf(' ') >= 0 ? "Error" : type, null);
+            AddReport(IsExceptionTypeName(text, colon) ? text.Substring(0, colon) : "Error", null);
+        }
+
+        // The characters of a type name, ending in "Exception" as exception types do by convention.
+        private static bool IsExceptionTypeName(string text, int length)
+        {
+            const string suffix = "Exception";
+            if (length < suffix.Length || string.CompareOrdinal(text, length - suffix.Length, suffix, 0, suffix.Length) != 0)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < length; i++)
+            {
+                var c = text[i];
+                if (!char.IsLetterOrDigit(c) && c != '_' && c != '.' && c != '+' && c != '`')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public static byte[] Snapshot()

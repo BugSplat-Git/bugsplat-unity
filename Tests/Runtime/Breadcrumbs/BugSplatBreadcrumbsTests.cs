@@ -683,7 +683,8 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
 
         [UnityTest]
         public IEnumerator LogMessageReceived_ShouldAddTheReportBreadcrumbWithoutTheLogText(
-            [Values("NullReferenceException: the password is fred", "the password is fred", "the password: fred")] string logMessage)
+            [Values("NullReferenceException: the password is fred", "the password is fred", "the password: fred",
+                "fred@example.com: login failed", "fred: login failed", "fred's Exception: login failed")] string logMessage)
         {
             BugSplatBreadcrumbs.BeforeAdd = entry => entry.Category != "log";
             var fakeExceptionClient = new FakeDotNetExceptionClient(new HttpResponseMessage { Content = new StringContent("{}") });
