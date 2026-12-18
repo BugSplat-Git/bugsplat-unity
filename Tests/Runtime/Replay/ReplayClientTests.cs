@@ -139,6 +139,28 @@ namespace BugSplatUnity.RuntimeTests.Replay
         }
 
         [Test]
+        public void CreateFromOptions_WhenReplayMemoryCannotBeAllocated_ShouldStillReportWithReplayOff()
+        {
+            var original = BugSplat.AllocateReplay;
+            BugSplat.AllocateReplay = _ => throw new OutOfMemoryException("no memory left");
+            options.CaptureReplay = true;
+            try
+            {
+                LogAssert.Expect(LogType.Warning, "BugSplat warning: replay is off because its memory could not be allocated: no memory left");
+                var sut = BugSplat.CreateFromOptions(options);
+
+                Assert.False(sut.ReplayEnabled);
+                Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+                Assert.IsNull(sut.ReplayFilePath);
+                Assert.IsNull(sut.GetReplaySnapshot());
+            }
+            finally
+            {
+                BugSplat.AllocateReplay = original;
+            }
+        }
+
+        [Test]
         public void CreateFromOptions_WhenTheNativeSinkCannotBeCreated_ShouldStillReportWithReplayInMemory()
         {
             BugSplat.CreateNativeReplaySink = _ => throw new ArgumentException("Illegal characters in path.");

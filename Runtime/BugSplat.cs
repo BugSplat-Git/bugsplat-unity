@@ -1057,12 +1057,24 @@ namespace BugSplatUnity
                 return null;
             }
 
-            return new ReplayCapture(new ReplaySettings(
-                options.ReplayIntervalMs,
-                options.ReplayFrameCount,
-                options.ReplaySlotCapacityKB,
-                options.ReplayMaxSize));
+            // Replay is optional, so a failure to allocate its memory must not stop reporting from starting.
+            try
+            {
+                return AllocateReplay(new ReplaySettings(
+                    options.ReplayIntervalMs,
+                    options.ReplayFrameCount,
+                    options.ReplaySlotCapacityKB,
+                    options.ReplayMaxSize));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"BugSplat warning: replay is off because its memory could not be allocated: {ex.Message}");
+                return null;
+            }
         }
+
+        // Tests replace this to make the allocation fail.
+        internal static Func<ReplaySettings, ReplayCapture> AllocateReplay = settings => new ReplayCapture(settings);
 
         // The single place that decides how native crash reports receive replay. Every bundled native
         // reporter reads files today; one that can copy process memory returns new ReplayMemorySink(...) here.
