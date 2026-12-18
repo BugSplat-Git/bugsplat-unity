@@ -19,6 +19,10 @@ Mono and CoreCLR handle some faults themselves: a null dereference in C# becomes
 
 The helpers are executables inside your bundle, so they must be signed with your Developer ID (hardened runtime) along with the app before notarization — `codesign --deep` or an explicit pass over `Contents/Helpers` both work. `BugSplatMonitor` needs no entitlements of its own.
 
+Unity signs the player ad hoc when it builds it, and BugSplat copies the helpers in afterwards without signing the app again. Until you sign the app, `codesign --verify` reports `a sealed resource is missing or invalid` for it. The build still runs on the Mac that built it, and signing for distribution replaces the ad hoc signature.
+
+An explicit pass has to sign the two files in `Contents/Helpers/theme` as well as `BugSplatMonitor` and `BugSplatReporter.app`. `codesign` treats every file under `Contents/Helpers` as code, so signing the app while a file there is unsigned stops with `code object is not signed at all`.
+
 **Mac App Store / App Sandbox:** the sandbox denies the Mach handshake the out-of-process monitor uses. Sandboxed builds are not supported by this version; leave `UseNativeCrashReporting` off for them and rely on managed exception reporting.
 
 ## Hang detection
@@ -36,4 +40,4 @@ Two ways to test:
 
 ## Symbols
 
-Set `UploadDebugSymbolsForMac` to upload the build's dSYMs as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`) plus Unity's `LineNumberMappings.json` for IL2CPP builds, uploaded as `LineNumberMappings-macos.json` so a macOS build never overwrites the mappings of an iOS or Windows build that shares its version. Xcode project exports are skipped, since the dSYMs do not exist until Xcode builds. See [Symbol Upload](symbol-upload.md) for credentials.
+Set `UploadDebugSymbolsForMac` to upload the build's dSYMs as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`) plus Unity's `LineNumberMappings.json` for IL2CPP builds, uploaded as `LineNumberMappings-macos.json` so a macOS build never overwrites the mappings of an iOS or Windows build that shares its version. Xcode project exports are skipped, since the dSYMs do not exist until Xcode builds. A Mono or CoreCLR build has a dSYM only when one of its native plugins ships one. With none, the dSYM upload is skipped and the build log says so. See [Symbol Upload](symbol-upload.md) for credentials.

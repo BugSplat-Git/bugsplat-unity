@@ -92,7 +92,9 @@ namespace BugSplatUnity.Editor
 #elif UNITY_ANDROID
 			if (target == BuildTarget.Android)
 			{
-				if (options.UseNativeCrashReporting && ShouldWarnAndroidArmv7(
+				if (ShouldWarnAndroidArmv7(
+					options,
+					PlayerBuildDefines.For(UnityEditor.Build.NamedBuildTarget.Android),
 					PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android),
 					PlayerSettings.Android.targetArchitectures))
 				{
@@ -277,8 +279,10 @@ namespace BugSplatUnity.Editor
 			"For native crash reports, set Scripting Backend to IL2CPP and Target Architectures to ARM64 in Player Settings > Other Settings.";
 
 		// Mono builds Android players for ARMv7 only; IL2CPP builds what Target Architectures lists.
-		internal static bool ShouldWarnAndroidArmv7(ScriptingImplementation backend, AndroidArchitecture architectures) =>
-			backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0;
+		// Not for a build with BugSplat turned off, which reports nothing on any architecture.
+		internal static bool ShouldWarnAndroidArmv7(BugSplatOptions options, string scriptingDefines, ScriptingImplementation backend, AndroidArchitecture architectures) =>
+			options.Enabled && options.UseNativeCrashReporting && !WebGLBuild.IsDisabled(scriptingDefines) &&
+			(backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0);
 
 		private static string FindWindowsLineNumberMappings(string pathToBuiltProject, string overridePath)
 		{
@@ -417,12 +421,7 @@ namespace BugSplatUnity.Editor
 			if (options.UseNativeCrashReporting &&
 				CopyRuntime("Linux", "x86_64", LinuxRuntimeFiles, buildDir, "Linux x86_64"))
 			{
-				var supportDir = Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64");
-				if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
-				{
-					Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog shows the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
-				}
-				Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship BugSplatMonitor, BugSplatReporter, theme/ and the two bugsplat-logo PNGs with your game.");
+				CopyLinuxLogos(Path.Combine(GetPackageRoot(), "Runtime", "Plugins", "Linux", "Support~", "x86_64"), buildDir);
 			}
 
 			if (!options.UploadDebugSymbolsForLinux)
@@ -442,6 +441,16 @@ namespace BugSplatUnity.Editor
 			}, dumpSyms: true);
 		}
 
+		internal static void CopyLinuxLogos(string supportDir, string buildDir)
+		{
+			if (!CopyFilesThatExist(supportDir, LinuxLogoFiles, buildDir))
+			{
+				Debug.LogWarning("BugSplat. bugsplat-logo.png or bugsplat-logo-dark.png is missing from Runtime/Plugins/Linux/Support~/x86_64, so the crash dialog may show the product name as text. Run Tools~/fetch-native-runtime for linux-x64 to add them.");
+			}
+
+			Debug.Log("BugSplat. Copied the Linux native runtime next to the built executable. Ship these with your game: BugSplatMonitor, BugSplatReporter, theme/ and each bugsplat-logo PNG that was copied.");
+		}
+
 		// Library/Bee/artifacts folder name prefixes, which have changed less across Unity versions than
 		// the paths beneath them: Win matches WinPlayerBuildProgram and WindowsPlayerBuildProgram.
 		private static readonly string[] WindowsBeeFolderPrefixes = { "Win" };
@@ -453,7 +462,7 @@ namespace BugSplatUnity.Editor
 		{
 			if (PlayerSettings.GetScriptingBackend(target) != ScriptingImplementation.IL2CPP)
 			{
-				Debug.Log($"BugSplat: no LineNumberMappings.json, as expected for a Mono build. C# line numbers in native {platform} crash reports need IL2CPP.");
+				Debug.Log($"BugSplat: no LineNumberMappings.json, as expected for a build that does not use IL2CPP. C# line numbers in native {platform} crash reports need IL2CPP.");
 				return;
 			}
 
@@ -573,16 +582,19 @@ namespace BugSplatUnity.Editor
 				return;
 			}
 
-			UploadSymbols(buildDir, "**/*.dSYM", options, uploadExitCode =>
+			if (HasMacSymbolsToUpload(buildDir, PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone)))
 			{
-				if (uploadExitCode != 0)
+				UploadSymbols(buildDir, "**/*.dSYM", options, uploadExitCode =>
 				{
-					Debug.LogError("BugSplat. Could not upload macOS symbols.");
-					return;
-				}
+					if (uploadExitCode != 0)
+					{
+						Debug.LogError("BugSplat. Could not upload macOS symbols.");
+						return;
+					}
 
-				Debug.Log("BugSplat. macOS symbols uploading completed.");
-			}, dumpSyms: true);
+					Debug.Log("BugSplat. macOS symbols uploading completed.");
+				}, dumpSyms: true);
+			}
 
 			var mappingsPath = FindLineNumberMappings(pathToBuiltProject, MacBeeFolderPrefixes);
 			if (mappingsPath == null)
@@ -592,6 +604,28 @@ namespace BugSplatUnity.Editor
 			}
 
 			UploadLineNumberMappings(mappingsPath, MacLineNumberMappingsName, options);
+		}
+
+		// Unity writes a dSYM for an IL2CPP build. A Mono or CoreCLR build has one only when a native
+		// plugin ships one, and with none the CLI finds no file to upload and exits with an error.
+		internal static bool HasMacSymbolsToUpload(string buildDir, ScriptingImplementation backend)
+		{
+			if (backend == ScriptingImplementation.IL2CPP)
+				return true;
+
+			try
+			{
+				if (Directory.EnumerateDirectories(buildDir, "*.dSYM", SearchOption.AllDirectories).Any())
+					return true;
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				// The CLI searches the same folder and reports what it cannot read.
+				return true;
+			}
+
+			Debug.Log($"BugSplat: no dSYM in {buildDir}, so there are no macOS symbols to upload. A build that does not use IL2CPP has a dSYM only when one of its native plugins ships one.");
+			return false;
 		}
 
 		private static void UploadSymbolFilesWin(string pathToBuiltProject, BugSplatOptions options)
