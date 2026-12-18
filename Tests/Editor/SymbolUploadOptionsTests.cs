@@ -114,6 +114,26 @@ namespace BugSplatUnity.EditorTests
 		}
 
 		[Test]
+		public void GetIosUploadScript_ShouldUploadDsymsAsBreakpadSymFilesAndTheMappingsAsTheyAre()
+		{
+			var script = BuildPostprocessors.GetIosUploadScript("fred", "My Game", "1.2.3", ".bugsplat/credentials/fred.sh");
+
+			StringAssert.Contains("--files \"**/*.dSYM\" \\\n    --directory \"${BUILT_PRODUCTS_DIR}\" \\\n    --dump-syms\n", script);
+			StringAssert.EndsWith(
+				$"--files \"{BuildPostprocessors.IosLineNumberMappingsName}\" \\\n        --directory \"${{PROJECT_DIR}}\"\nfi", script);
+		}
+
+		[Test]
+		public void GetIosUploadScript_ShouldQuoteValuesForTheShell()
+		{
+			var script = BuildPostprocessors.GetIosUploadScript("fred", "Bob's $(game)", "1.0 `beta`", ".bugsplat/credentials/fred.sh");
+
+			StringAssert.Contains("--application 'Bob'\\''s $(game)' \\\n", script);
+			StringAssert.Contains("--version '1.0 `beta`' \\\n", script);
+			StringAssert.DoesNotContain("\"Bob", script);
+		}
+
+		[Test]
 		public void IosUploadPhaseScript_ShouldOnlyRunTheScriptFile()
 		{
 			Assert.AreEqual(
