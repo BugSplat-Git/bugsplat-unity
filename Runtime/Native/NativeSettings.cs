@@ -76,7 +76,7 @@ namespace BugSplatUnity
 		public string ReporterPath;
 		public string ThemeDir;
 
-		internal bool Breadcrumbs = true;
+		internal bool Breadcrumbs;
 
 		public NativeSettings Clone() => (NativeSettings)MemberwiseClone();
 	}

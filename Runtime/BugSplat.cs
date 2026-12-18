@@ -259,18 +259,19 @@ namespace BugSplatUnity
         public static string ReplayDirectoryOverride { get; set; }
 
         /// <summary>
-        /// True when replay is configured and supported here, so frames are being kept and attached to reports.
-        /// See CaptureReplay on BugSplatOptions.
+        /// Experimental: the replay API and file format may change. True when replay is configured and supported
+        /// here, so frames are being kept and attached to reports. Replay is off by default; see CaptureReplay on
+        /// BugSplatOptions.
         /// </summary>
         public bool ReplayEnabled => replay != null;
 
         /// <summary>
-        /// True while replay capture is paused with PauseReplay.
+        /// Experimental. True while replay capture is paused with PauseReplay.
         /// </summary>
         public bool ReplayPaused => replay?.Paused ?? false;
 
         /// <summary>
-        /// The start of the replay buffer: one replay.bsr blob holding the most recent frames, in the
+        /// Experimental. The start of the replay buffer: one replay.bsr blob holding the most recent frames, in the
         /// native memory bugsplat-native writes. A crash handler can copy ReplayBufferSize bytes from here raw at
         /// any time; the format rejects a frame torn by a write in progress. Read it when you copy, not earlier: the
         /// memory is never freed, but a new recording moves the frames elsewhere. IntPtr.Zero when replay is off.
@@ -278,7 +279,7 @@ namespace BugSplatUnity
         public IntPtr ReplayBuffer => replay != null ? NativeRings.Buffer(true, out _) : IntPtr.Zero;
 
         /// <summary>
-        /// The size of ReplayBuffer in bytes, or 0 when replay is off.
+        /// Experimental. The size of ReplayBuffer in bytes, or 0 when replay is off.
         /// </summary>
         public int ReplayBufferSize
         {
@@ -300,8 +301,9 @@ namespace BugSplatUnity
         public string ReplayFilePath => null;
 
         /// <summary>
-        /// Stop capturing replay frames, for example while a screen shows chat, account or payment details. Frames
-        /// already captured are kept. Safe to call from any thread, and a no-op when replay is off.
+        /// Experimental. Stop capturing replay frames. Replay takes screenshots of everything on the screen, so call
+        /// this while a screen shows personal data, such as chat, account or payment details. Frames already captured
+        /// are kept. Safe to call from any thread, and a no-op when replay is off.
         /// </summary>
         public void PauseReplay()
         {
@@ -309,7 +311,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// Resume replay capture after PauseReplay.
+        /// Experimental. Resume replay capture after PauseReplay.
         /// </summary>
         public void ResumeReplay()
         {
@@ -317,7 +319,7 @@ namespace BugSplatUnity
         }
 
         /// <summary>
-        /// A consistent copy of ReplayBuffer, ready to attach to a report as replay.bsr, or null
+        /// Experimental. A consistent copy of ReplayBuffer, ready to attach to a report as replay.bsr, or null
         /// when replay is off. Safe to call from any thread.
         /// </summary>
         public byte[] GetReplaySnapshot()
@@ -334,20 +336,26 @@ namespace BugSplatUnity
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
         /// <summary>
-        /// The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the most recent breadcrumbs
-        /// and log messages, in native memory that never moves and is never freed while the process runs. A crash
-        /// handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format rejects an entry torn
-        /// by a write in progress. IntPtr.Zero when breadcrumbs are off.
+        /// Experimental. The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the latest
+        /// breadcrumbs, in native memory that never moves and is never freed while the
+        /// process runs. A crash handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format
+        /// rejects an entry torn by a write in progress. IntPtr.Zero when breadcrumbs are off, the default; see
+        /// CaptureBreadcrumbs on BugSplatOptions.
         /// </summary>
-        public IntPtr BreadcrumbsBuffer => NativeRings.Buffer(false, out _);
+        public IntPtr BreadcrumbsBuffer => BreadcrumbsEnabled ? NativeRings.Buffer(false, out _) : IntPtr.Zero;
 
         /// <summary>
-        /// The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
+        /// Experimental. The size of BreadcrumbsBuffer in bytes, or 0 when breadcrumbs are off.
         /// </summary>
         public int BreadcrumbsBufferSize
         {
             get
             {
+                if (!BreadcrumbsEnabled)
+                {
+                    return 0;
+                }
+
                 NativeRings.Buffer(false, out var size);
                 return size;
             }
@@ -359,13 +367,17 @@ namespace BugSplatUnity
         public string BreadcrumbsFilePath => null;
 
         /// <summary>
-        /// A consistent copy of BreadcrumbsBuffer, ready to attach to a report as breadcrumbs.bsb, or null
-        /// when breadcrumbs are off or none have been added. Safe to call from any thread.
+        /// Experimental. A consistent copy of BreadcrumbsBuffer, ready to attach to a report as
+        /// breadcrumbs.bsb, or null when breadcrumbs are off or none have been added. Safe to call from any
+        /// thread.
         /// </summary>
         public byte[] GetBreadcrumbsSnapshot()
         {
-            return NativeRings.Snapshot(false);
+            return BreadcrumbsEnabled ? NativeRings.Snapshot(false) : null;
         }
+
+        // The store is shared, so a client built without breadcrumbs must not read what another one captured.
+        private bool BreadcrumbsEnabled => breadcrumbSettings.Enabled && BreadcrumbStore.Enabled;
 
         internal BreadcrumbSettings breadcrumbSettings = new BreadcrumbSettings();
 
@@ -622,6 +634,14 @@ namespace BugSplatUnity
                 nativeAttachments.Add(fileInfo.FullName);
             }
 
+            var breadcrumbSettings = BreadcrumbSettings.From(options);
+            if (breadcrumbSettings.Enabled && Instance != null && !Instance.breadcrumbSettings.Enabled)
+            {
+                // Breadcrumbs are shared by every client, and the initialized one decides what is captured.
+                breadcrumbSettings.Enabled = false;
+                Debug.LogWarning("BugSplat warning: breadcrumbs stay off for this client, because the client from BugSplat.Initialize has them off.");
+            }
+
             var nativeSettings = new NativeSettings
             {
                 UploadPolicy = options.UploadPolicy,
@@ -630,11 +650,8 @@ namespace BugSplatUnity
                 HangPolicy = options.HangPolicy,
                 OpenSupportUrl = options.OpenSupportUrl,
                 ManagedReportFormat = options.ManagedReportFormat,
-                Breadcrumbs = options.CaptureBreadcrumbs,
+                Breadcrumbs = breadcrumbSettings.Enabled,
             };
-
-            var breadcrumbSettings = BreadcrumbSettings.From(options);
-            breadcrumbSettings.Apply();
 
             var bugSplat = new BugSplat(
                 options.Database,
@@ -686,6 +703,14 @@ namespace BugSplatUnity
                 {
                     bugSplat.nativePersistentDataAttachmentPaths.Add(fileInfo.FullName);
                 }
+            }
+
+            // Not before the constructor, which can throw: capture must not start for a client that was never created.
+            // The store is shared: once there is an initialized client its settings hold, and before that a client with
+            // breadcrumbs off leaves another client's capture alone.
+            if (breadcrumbSettings.Enabled && Instance == null)
+            {
+                breadcrumbSettings.Apply();
             }
 
             bugSplat.breadcrumbSettings = breadcrumbSettings;

@@ -5,12 +5,14 @@ using UnityEngine;
 
 namespace BugSplatUnity.Runtime.Breadcrumbs
 {
+    // Process-wide, so BugSplatBreadcrumbs.Add needs no client. Off until a client created with
+    // CaptureBreadcrumbs turns it on.
     internal static class BreadcrumbStore
     {
         internal const string LogCategory = "log";
         internal const string ErrorCategory = "error";
 
-        private static volatile bool enabled = true;
+        private static volatile bool enabled;
         private static volatile bool captureLogs = true;
         private static volatile bool captureReports = true;
         private static volatile int minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;
@@ -35,6 +37,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             captureReports = reports;
         }
 
+        public static void Disable()
+        {
+            enabled = false;
+        }
+
         public static void AddBreadcrumb(string message, string category, BugSplatBreadcrumbLevel level, IReadOnlyDictionary<string, string> data)
         {
             if (!enabled)
@@ -42,7 +49,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return;
             }
 
-            if (beforeAdd != null && !Filter(false, ref message, ref category, level, ref data))
+            if (beforeAdd != null && !Filter(ref message, ref category, level, ref data))
             {
                 return;
             }
@@ -50,7 +57,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             NativeRings.AddBreadcrumb(category, level, message, data);
         }
 
-        public static void AddLogLine(string message, LogType type)
+        public static void AddLogMessage(string message, LogType type)
         {
             if (!enabled || !captureLogs)
             {
@@ -65,7 +72,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             var category = LogCategory;
             IReadOnlyDictionary<string, string> data = null;
-            if (beforeAdd != null && !Filter(true, ref message, ref category, level, ref data))
+            if (beforeAdd != null && !Filter(ref message, ref category, level, ref data))
             {
                 return;
             }
@@ -73,7 +80,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             NativeRings.AddLogLine(category, level, message, data);
         }
 
-        private static bool Filter(bool isLogLine, ref string message, ref string category, BugSplatBreadcrumbLevel level,
+        private static bool Filter(ref string message, ref string category, BugSplatBreadcrumbLevel level,
             ref IReadOnlyDictionary<string, string> data)
         {
             var filter = beforeAdd;
@@ -87,7 +94,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                 return false;
             }
 
-            var entry = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data, IsLogLine = isLogLine };
+            var entry = new BugSplatBreadcrumb { Message = message, Category = category, Level = level, Data = data };
             filtering = true;
             try
             {
@@ -122,7 +129,10 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             AddBreadcrumb($"Exception reported: {exceptionType}", ErrorCategory, BugSplatBreadcrumbLevel.Error, data);
         }
 
-        // A Unity log message for an exception reads "Type: message".
+        // A Unity log message for an exception reads "Type: message". Only the type is kept: the rest is log text, which
+        // CaptureLogMessages and a BeforeAdd that checks for category "log" must be able to leave out. Text logged with
+        // LogType.Exception can start with anything, so the part before the colon is kept only if it reads as the name
+        // of an exception type.
         public static void AddReport(string logMessage)
         {
             if (!enabled || !captureReports || !NativeRings.BreadcrumbsOn)
@@ -132,14 +142,28 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
             var text = logMessage ?? string.Empty;
             var colon = text.IndexOf(": ", StringComparison.Ordinal);
-            var type = colon > 0 ? text.Substring(0, colon) : string.Empty;
-            if (type.Length == 0 || type.IndexOf(' ') >= 0)
+            AddReport(IsExceptionTypeName(text, colon) ? text.Substring(0, colon) : "Error", null);
+        }
+
+        // The characters of a type name, ending in "Exception" as exception types do by convention.
+        private static bool IsExceptionTypeName(string text, int length)
+        {
+            const string suffix = "Exception";
+            if (length < suffix.Length || string.CompareOrdinal(text, length - suffix.Length, suffix, 0, suffix.Length) != 0)
             {
-                AddReport("Error", text);
-                return;
+                return false;
             }
 
-            AddReport(type, text.Substring(colon + 2));
+            for (var i = 0; i < length; i++)
+            {
+                var c = text[i];
+                if (!char.IsLetterOrDigit(c) && c != '_' && c != '.' && c != '+' && c != '`')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         internal static BugSplatBreadcrumbLevel LevelOf(LogType type)
@@ -160,7 +184,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         // Tests only.
         internal static void ResetForTests()
         {
-            enabled = true;
+            enabled = false;
             captureLogs = true;
             captureReports = true;
             minimumLogLevel = (int)BugSplatBreadcrumbLevel.Warning;

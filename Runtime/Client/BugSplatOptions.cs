@@ -82,8 +82,8 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Paths to files, relative to Application.persistentDataPath, to attach to managed reports and to native crash reports. Entries that are not relative are skipped with a warning.")]
 		public List<string> PersistentDataFileAttachmentPaths;
 
-		[Header("Replay")]
-		[Tooltip("Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. Call BugSplat.Instance.PauseReplay() while a screen shows private information. Needs native crash reporting, so not available in the editor or on WebGL; also not in batch mode or on devices without asynchronous GPU readback.")]
+		[Header("Replay (Experimental)")]
+		[Tooltip("Experimental: the API and file format may change. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. The screenshots show everything on the screen, including personal data a player types or your game shows; call BugSplat.Instance.PauseReplay() while a screen shows any. Needs native crash reporting, so not available in the editor or on WebGL; also not in batch mode or on devices without asynchronous GPU readback.")]
 		public bool CaptureReplay;
 
 		[Tooltip("Milliseconds between replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
@@ -98,9 +98,9 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
 		public int ReplayMaxSize = 640;
 
-		[Header("Breadcrumbs")]
-		[Tooltip("Keep the most recent breadcrumbs and Unity log warnings and errors in memory and attach them to crash, hang, error and feedback reports. On by default. Add your own with BugSplatBreadcrumbs.Add. Independent of replay. Needs native crash reporting, so off in the editor and on WebGL.")]
-		public bool CaptureBreadcrumbs = true;
+		[Header("Breadcrumbs (Experimental)")]
+		[Tooltip("Experimental: the API and file format may change. Keep one timeline of what happened before a crash in memory, the latest 256 breadcrumbs, and attach it to crash, hang, error and feedback reports: events BugSplat records on its own (the options below), Unity log warnings and errors (category log), and breadcrumbs you add with BugSplatBreadcrumbs.Add. Off by default; while it is off, nothing is kept and BugSplatBreadcrumbs.Add does nothing. Breadcrumbs, and log messages above all, can contain personal data; remove it with BugSplatBreadcrumbs.BeforeAdd. Independent of replay. Needs native crash reporting, so off in the editor and on WebGL.")]
+		public bool CaptureBreadcrumbs;
 
 		[Tooltip("Add a breadcrumb when a scene is loaded or unloaded and when the active scene changes.")]
 		public bool BreadcrumbsForSceneChanges = true;
@@ -123,10 +123,10 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Add a breadcrumb when internet reachability changes.")]
 		public bool BreadcrumbsForReachability = true;
 
-		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it.")]
+		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it. It has the exception's type, and its message too if your code sent it with Post.")]
 		public bool BreadcrumbsForReports = true;
 
-		[Tooltip("Keep messages from Unity's log, from any thread, in their own list beside the breadcrumbs, so log spam never pushes breadcrumbs out. A message repeated back to back is kept once with a count.")]
+		[Tooltip("Add messages from Unity's log, from any thread, as breadcrumbs in category log, keeping their level. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the other breadcrumbs. Only applies when Capture Breadcrumbs is on.")]
 		public bool CaptureLogMessages = true;
 
 		[Tooltip("The least important log messages kept. Defaults to Warning, so Debug.LogWarning, Debug.LogError, Debug.LogException and failed asserts are kept and Debug.Log is not.")]

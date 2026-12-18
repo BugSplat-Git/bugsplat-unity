@@ -58,8 +58,25 @@ namespace BugSplatUnity.RuntimeTests.Replay
         {
             var sut = BugSplat.CreateFromOptions(options);
 
+            Assert.False(options.CaptureReplay);
             Assert.False(sut.ReplayEnabled);
             Assert.False(sut.ReplayPaused);
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.AreEqual(0, sut.ReplayBufferSize);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.IsNull(sut.GetReplaySnapshot());
+            Assert.DoesNotThrow(() => sut.PauseReplay());
+        }
+
+        [Test]
+        public void Constructor_ShouldLeaveReplayOff()
+        {
+            var sut = new BugSplat("database", "application", "version", false, false);
+
+            Assert.False(sut.ReplayEnabled);
+            Assert.AreEqual(IntPtr.Zero, sut.ReplayBuffer);
+            Assert.IsNull(sut.ReplayFilePath);
+            Assert.IsNull(sut.GetReplaySnapshot());
         }
 
         [Test]
