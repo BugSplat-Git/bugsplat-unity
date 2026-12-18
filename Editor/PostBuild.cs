@@ -582,16 +582,19 @@ namespace BugSplatUnity.Editor
 				return;
 			}
 
-			UploadSymbols(buildDir, "**/*.dSYM", options, uploadExitCode =>
+			if (HasMacSymbolsToUpload(buildDir, PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone)))
 			{
-				if (uploadExitCode != 0)
+				UploadSymbols(buildDir, "**/*.dSYM", options, uploadExitCode =>
 				{
-					Debug.LogError("BugSplat. Could not upload macOS symbols.");
-					return;
-				}
+					if (uploadExitCode != 0)
+					{
+						Debug.LogError("BugSplat. Could not upload macOS symbols.");
+						return;
+					}
 
-				Debug.Log("BugSplat. macOS symbols uploading completed.");
-			}, dumpSyms: true);
+					Debug.Log("BugSplat. macOS symbols uploading completed.");
+				}, dumpSyms: true);
+			}
 
 			var mappingsPath = FindLineNumberMappings(pathToBuiltProject, MacBeeFolderPrefixes);
 			if (mappingsPath == null)
@@ -601,6 +604,28 @@ namespace BugSplatUnity.Editor
 			}
 
 			UploadLineNumberMappings(mappingsPath, MacLineNumberMappingsName, options);
+		}
+
+		// Unity writes a dSYM for an IL2CPP build. A Mono or CoreCLR build has one only when a native
+		// plugin ships one, and with none the CLI finds no file to upload and exits with an error.
+		internal static bool HasMacSymbolsToUpload(string buildDir, ScriptingImplementation backend)
+		{
+			if (backend == ScriptingImplementation.IL2CPP)
+				return true;
+
+			try
+			{
+				if (Directory.EnumerateDirectories(buildDir, "*.dSYM", SearchOption.AllDirectories).Any())
+					return true;
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				// The CLI searches the same folder and reports what it cannot read.
+				return true;
+			}
+
+			Debug.Log($"BugSplat: no dSYM in {buildDir}, so there are no macOS symbols to upload. A build that does not use IL2CPP has a dSYM only when one of its native plugins ships one.");
+			return false;
 		}
 
 		private static void UploadSymbolFilesWin(string pathToBuiltProject, BugSplatOptions options)

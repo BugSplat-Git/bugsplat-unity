@@ -36,4 +36,4 @@ Two ways to test:
 
 ## Symbols
 
-Set `UploadDebugSymbolsForMac` to upload the build's dSYMs as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`) plus Unity's `LineNumberMappings.json` for IL2CPP builds, uploaded as `LineNumberMappings-macos.json` so a macOS build never overwrites the mappings of an iOS or Windows build that shares its version. Xcode project exports are skipped, since the dSYMs do not exist until Xcode builds. See [Symbol Upload](symbol-upload.md) for credentials.
+Set `UploadDebugSymbolsForMac` to upload the build's dSYMs as Breakpad `.sym` files (`bugsplat symbols upload --dump-syms`) plus Unity's `LineNumberMappings.json` for IL2CPP builds, uploaded as `LineNumberMappings-macos.json` so a macOS build never overwrites the mappings of an iOS or Windows build that shares its version. Xcode project exports are skipped, since the dSYMs do not exist until Xcode builds. A Mono or CoreCLR build has a dSYM only when one of its native plugins ships one. With none, the dSYM upload is skipped and the build log says so. See [Symbol Upload](symbol-upload.md) for credentials.

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using BugSplatUnity.Editor;
@@ -6,6 +7,7 @@ using BugSplatUnity.Runtime.Client;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace BugSplatUnity.EditorTests
 {
@@ -167,6 +169,27 @@ namespace BugSplatUnity.EditorTests
 			StringAssert.Contains("--application 'Bob'\\''s $(game)' \\\n", script);
 			StringAssert.Contains("--version '1.0 `beta`' \\\n", script);
 			StringAssert.DoesNotContain("\"Bob", script);
+		}
+
+		[Test]
+		public void HasMacSymbolsToUpload_ShouldSkipABuildWithoutIl2CppThatHasNoDsym()
+		{
+			var buildDir = Path.Combine(Path.GetTempPath(), "bugsplat-mac-" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(Path.Combine(buildDir, "Game.app", "Contents", "PlugIns"));
+			try
+			{
+				Assert.IsFalse(BuildPostprocessors.HasMacSymbolsToUpload(buildDir, ScriptingImplementation.Mono2x));
+				LogAssert.Expect(LogType.Log, $"BugSplat: no dSYM in {buildDir}, so there are no macOS symbols to upload. A build that does not use IL2CPP has a dSYM only when one of its native plugins ships one.");
+
+				Assert.IsTrue(BuildPostprocessors.HasMacSymbolsToUpload(buildDir, ScriptingImplementation.IL2CPP), "a missing IL2CPP dSYM stays an upload error");
+
+				Directory.CreateDirectory(Path.Combine(buildDir, "Game.app", "Contents", "PlugIns", "plugin.dylib.dSYM"));
+				Assert.IsTrue(BuildPostprocessors.HasMacSymbolsToUpload(buildDir, ScriptingImplementation.Mono2x), "a plugin's dSYM is uploaded");
+			}
+			finally
+			{
+				Directory.Delete(buildDir, true);
+			}
 		}
 
 		[Test]

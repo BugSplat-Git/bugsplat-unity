@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **macOS and iOS native crash reports attach files whole.** Every native attachment used to be read as a log, keeping only its last 10 MB as text, so a larger file from `PersistentDataFileAttachmentPaths` lost its beginning.
+- **A macOS Mono or CoreCLR build with no dSYM skips the dSYM upload.** With `UploadDebugSymbolsForMac` on, the post-build step ran the upload for every build and logged errors when the build folder had no dSYM. A Mono or CoreCLR build has a dSYM only when one of its native plugins ships one. With none, the step now logs one line and uploads nothing. An IL2CPP build is unchanged.
 
 ## [5.2.0] - 2026-12-12
 
