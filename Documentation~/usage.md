@@ -179,28 +179,32 @@ BugSplatBreadcrumbs.BeforeAdd = entry =>
 };
 ```
 
-BugSplat keeps the latest 256 breadcrumbs. Each one has an entry of 2,048 bytes, so the memory is about 512 KB, allocated once. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb takes a few microseconds and allocates no memory unless `BeforeAdd` is set.
+BugSplat keeps the latest 256 breadcrumbs. Each one has an entry of 2,048 bytes, so the memory is about 512 KB, allocated once, and twice that on Windows and Xbox while native crash reporting is on, because `BugSplat.dll` keeps its own copy. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb takes a few microseconds and allocates no memory unless `BeforeAdd` is set or, on Windows and Xbox, the breadcrumb has data.
 
 ### Reports
 
 | Report | Breadcrumbs attached |
 | --- | --- |
 | C# exceptions, `Post(exception)` and `PostFeedback` | Yes, copied from memory when the report is sent |
-| Windows native crashes and hangs | Yes, read when the crash happens. Takes one of the native reporter's 24 attachments |
-| Xbox native crashes | Yes, read when the crash happens, with the same 24 attachment limit as Windows |
+| Windows native crashes and hangs | Yes, copied from memory when the crash happens |
+| Xbox native crashes | Yes, copied from memory when the crash happens. Needs a BugSplat Xbox package built with bugsplat-windows 9.11.0 or newer |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's breadcrumbs, read when the report is prepared at the next launch |
 | Android native crashes | Yes. On Android 12 and later, the crashed run's breadcrumbs are read at the next launch |
 | WebGL exceptions and WebAssembly crashes | Yes |
 | Android ANRs, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat keeps `breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. That keeps the crashed run's file at the path it registered, which is where bugsplat-android reads it at the next launch; see [replay](#replay) for why it isn't moved aside instead. The file is mapped into memory, so adding a breadcrumb does not write to disk. Where the file can't be mapped, a background thread writes it instead, and a native crash report can miss the entries added just before the crash. With breadcrumbs off, BugSplat deletes a `breadcrumbs.bsb` that an earlier run left there, under the same rules as for the [replay](#replay) file. Breadcrumbs and replay share one clock and one session id, so a report's breadcrumbs line up with its frames.
+On Windows and Xbox, BugSplat passes each breadcrumb to `BugSplat.dll`, which keeps its own copy in memory for native reports, and nothing is written to disk. On Xbox, a `BugSplat.dll` older than 9.11.0 can't take them: one warning in the log says to update the BugSplat Xbox package, and native reports are sent without breadcrumbs and replay.
+
+The native crash reporters on macOS, iOS and Android read a file, so when one is on, BugSplat keeps `breadcrumbs.bsb` in the same directory as the [replay](#replay) file and up to date the same way it keeps that file. On Android it alternates between `BugSplatBreadcrumbsA` and `BugSplatBreadcrumbsB` folders from run to run, the way replay does. That keeps the crashed run's file at the path it registered, which is where bugsplat-android reads it at the next launch; see [replay](#replay) for why it isn't moved aside instead. The file is mapped into memory, so adding a breadcrumb does not write to disk. Where the file can't be mapped, a background thread writes it instead, and a native crash report can miss the entries added just before the crash. With breadcrumbs off, BugSplat deletes a `breadcrumbs.bsb` that an earlier run left there, under the same rules as for the [replay](#replay) file.
+
+Breadcrumbs and replay in one report share one clock and one session id, so the breadcrumbs line up with the frames.
 
 ### For add-on packages
 
 - `bugsplat.BreadcrumbsBuffer` and `bugsplat.BreadcrumbsBufferSize`: the breadcrumbs as one blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time; an entry torn by a write in progress fails its checksum and is skipped.
 - `bugsplat.GetBreadcrumbsSnapshot()`: a copy of the blob, ready to attach as `breadcrumbs.bsb`.
-- `bugsplat.BreadcrumbsFilePath`: the file native crash reports attach, or null when there is none.
-- `BugSplat.BreadcrumbsDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
+- `bugsplat.BreadcrumbsFilePath`: the file native crash reports attach, or null when there is none. Always null on Windows and Xbox.
+- `BugSplat.BreadcrumbsDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory. On Windows and Xbox, where no file is written, it only says where BugSplat looks for a file left by version 5.3.0, to delete it.
 
 ## Replay
 
@@ -210,7 +214,7 @@ Replay shows what was on screen in the seconds before a crash. While the game ru
 
 > **Privacy:** replay takes screenshots of everything on the screen, including personal data a player types or your game shows. Pause it on every screen that can show any, as shown below.
 
-Check **Capture Replay** on your `BugSplatOptions` asset to turn replay on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
+Check **Capture Replay** on your `BugSplatOptions` asset to turn replay on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup. On Windows and Xbox with native crash reporting on, `BugSplat.dll` keeps its own copy of the frames, so it is twice that.
 
 Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
 
@@ -226,16 +230,18 @@ Frames are captured at the end of a frame, scaled on the GPU, and read back with
 | Report | Frames attached |
 | --- | --- |
 | C# exceptions and `Post(exception)` | Yes, copied from memory when the report is sent |
-| Windows native crashes and hangs | Yes, read when the crash happens. Takes one of the native reporter's 24 attachments; when `Player.log` and your own files use all 24, native reports go without frames and a warning says so |
-| Xbox native crashes | Yes, read when the crash happens, with the same 24 attachment limit as Windows |
+| Windows native crashes and hangs | Yes, copied from memory when the crash happens |
+| Xbox native crashes | Yes, copied from memory when the crash happens. Needs a BugSplat Xbox package built with bugsplat-windows 9.11.0 or newer |
 | macOS and iOS native crashes and fatal hangs | Yes, the crashed run's frames, read when the report is prepared at the next launch |
 | Android native crashes, Android 8 to 11 | Yes, read when the crash happens |
 | Android native crashes, Android 12 and later | Yes, the crashed run's frames, read at the next launch |
 | Android ANRs, `PostFeedback`, `Post(FileInfo minidump)` | No |
 
-Native crash reporters read a file, so when one is on, BugSplat also keeps `replay.bsr` in `Application.persistentDataPath` (on Xbox, `Application.temporaryCachePath`) up to date: each new frame is written into its place in that one file. On Android the file is in a `BugSplatReplayA` or `BugSplatReplayB` folder there, taking turns between runs, because a native crash can be uploaded at the next launch and the crashed run's file must still be there to read. With no native crash reporter, nothing is written to disk. With replay off, BugSplat deletes a `replay.bsr` that an earlier run left there, so a later report can't carry it. It checks the start of the file first, and leaves alone a file with that name that BugSplat didn't write. On macOS and iOS the deletion waits for a run with native crash reporting on, because the file may belong to a crash that hasn't been uploaded yet. On Android the file stays until a run with replay on replaces it, and only a report from the run that wrote it can attach it.
+On Windows and Xbox, BugSplat passes each frame to `BugSplat.dll`, which keeps its own copy in memory for native reports, and nothing is written to disk. Version 5.3.0 kept `replay.bsr` and `breadcrumbs.bsb` files there, and BugSplat deletes any it finds at startup. An older `BugSplat.dll` on Xbox is handled as described under [Breadcrumbs](#breadcrumbs).
 
-At startup, once the native crash reporter has had the previous run's file, BugSplat replaces it with an empty one, so a report from this run never carries frames from an earlier one. On Windows, Xbox and Android 8 to 11 that happens straight away, because those reporters read the file at crash time. On macOS and iOS it also happens straight away, because the reporter reads a pending report's attachments while BugSplat initializes. On Android 12 and later the previous run's report is prepared on a background thread after launch, so each run writes the folder the previous run didn't, and the crashed run's file is left alone. The file can't simply be moved aside at startup: bugsplat-android saves each run's attachment paths and, at the next launch, reads the crashed run's files from those paths, so the crashed run's file has to stay where that run registered it.
+The native crash reporters on macOS, iOS and Android read a file, so when one is on, BugSplat also keeps `replay.bsr` in `Application.persistentDataPath` up to date: each new frame is written into its place in that one file. On Android the file is in a `BugSplatReplayA` or `BugSplatReplayB` folder there, taking turns between runs, because a native crash can be uploaded at the next launch and the crashed run's file must still be there to read. With no native crash reporter, nothing is written to disk. With replay off, BugSplat deletes a `replay.bsr` that an earlier run left there, so a later report can't carry it. It checks the start of the file first, and leaves alone a file with that name that BugSplat didn't write. On macOS and iOS the deletion waits for a run with native crash reporting on, because the file may belong to a crash that hasn't been uploaded yet. On Android the file stays until a run with replay on replaces it, and only a report from the run that wrote it can attach it.
+
+At startup on macOS, iOS and Android, once the native crash reporter has had the previous run's file, BugSplat replaces it with an empty one, so a report from this run never carries frames from an earlier one. On Android 8 to 11 that happens straight away, because the reporter reads the file at crash time. On macOS and iOS it also happens straight away, because the reporter reads a pending report's attachments while BugSplat initializes. On Android 12 and later the previous run's report is prepared on a background thread after launch, so each run writes the folder the previous run didn't, and the crashed run's file is left alone. The file can't simply be moved aside at startup: bugsplat-android saves each run's attachment paths and, at the next launch, reads the crashed run's files from those paths, so the crashed run's file has to stay where that run registered it.
 
 ### For add-on packages
 
@@ -243,8 +249,8 @@ A package that reports crashes another way can attach the same frames:
 
 - `bugsplat.ReplayBuffer` and `bugsplat.ReplayBufferSize`: the frames as one `replay.bsr` blob in native memory that never moves and is never freed while the process runs. A crash handler can copy it raw at any time, even mid-write: a slot written during the copy fails its checksum, which covers its sequence number and capture time as well as the image, so that frame is dropped rather than played out of place. `GetReplaySnapshot()` copies between writes and loses no frame.
 - `bugsplat.GetReplaySnapshot()`: a copy of the blob, ready to attach as `replay.bsr`.
-- `bugsplat.ReplayFilePath`: the file native crash reports attach, or null when there is none.
-- `BugSplat.ReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory.
+- `bugsplat.ReplayFilePath`: the file native crash reports attach, or null when there is none. Always null on Windows and Xbox.
+- `BugSplat.ReplayDirectoryOverride`: set before BugSplat initializes to keep that file in a different writable directory. On Windows and Xbox, where no file is written, it only says where BugSplat looks for a file left by version 5.3.0, to delete it.
 
 ## Windows Crashes
 

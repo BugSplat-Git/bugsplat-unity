@@ -182,8 +182,7 @@ namespace BugSplatUnity.Runtime.Replay
             return chosen;
         }
 
-        // Persistent storage there needs the title to configure it, while the temporary cache is always writable,
-        // and the native reporter copies its attachments when the crash happens.
+        // Where version 5.3.0 wrote its files there. Only DeleteLeftoverFiles still looks for them.
         internal const bool TemporaryCacheFirst =
 #if UNITY_GAMECORE
             true;
