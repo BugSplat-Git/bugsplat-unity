@@ -56,6 +56,9 @@ namespace BugSplatUnity.Runtime.Native
 		private static string initializedDatabase, initializedApplication, initializedVersion;
 		private static bool initializedWithBreadcrumbs;
 
+		// Held here so the timer is not collected while the process shuts down.
+		private static System.Threading.Timer quitHeartbeat;
+
 		/// <summary>The bugsplat-native version string, once initialized.</summary>
 		public static string Version { get; private set; } = string.Empty;
 
@@ -186,6 +189,17 @@ namespace BugSplatUnity.Runtime.Native
 				initializedApplication = application;
 				initializedVersion = version;
 				initializedWithBreadcrumbs = settings.Breadcrumbs;
+				if (settings.HangDetectionTimeoutMs > 0)
+				{
+					// Unity's shutdown can hold the main thread for longer than the hang timeout, and
+					// bugsplat-native has no call that stops hang detection alone. Once the game is
+					// quitting, a timer sends the heartbeat the main thread no longer can. Under
+					// IL2CPP the timer stops with the runtime, before Unity has finished, so a short
+					// timeout can still report a hang there.
+					var interval = Math.Max(settings.HangDetectionTimeoutMs / 4, 1);
+					Application.quitting += () => quitHeartbeat = new System.Threading.Timer(_ => Heartbeat(), null, 0, interval);
+				}
+
 				Version = BugSplatNative.Utf8(BugSplatNative.bugsplat_version_string()) ?? string.Empty;
 				try { operatingSystem = SystemInfo.operatingSystem ?? string.Empty; } catch (Exception) { operatingSystem = string.Empty; }
 				LastError = string.Empty;
