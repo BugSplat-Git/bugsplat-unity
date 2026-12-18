@@ -88,19 +88,36 @@ namespace BugSplatUnity.EditorTests
 		[Test]
 		public void ShouldWarnAndroidArmv7_ShouldNotWarnForIl2CppArm64Only()
 		{
-			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.IL2CPP, AndroidArchitecture.ARM64));
+			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "", ScriptingImplementation.IL2CPP, AndroidArchitecture.ARM64));
 		}
 
 		[Test]
 		public void ShouldWarnAndroidArmv7_ShouldWarnForIl2CppWithArmv7()
 		{
-			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.IL2CPP, AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64));
+			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "", ScriptingImplementation.IL2CPP, AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64));
 		}
 
 		[Test]
 		public void ShouldWarnAndroidArmv7_ShouldWarnForMono()
 		{
-			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(ScriptingImplementation.Mono2x, AndroidArchitecture.ARM64));
+			Assert.IsTrue(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "", ScriptingImplementation.Mono2x, AndroidArchitecture.ARM64));
+		}
+
+		[Test]
+		public void ShouldWarnAndroidArmv7_ShouldNotWarnWhenBugSplatIsOffForTheBuild()
+		{
+			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "FOO;BUGSPLAT_DISABLED", ScriptingImplementation.Mono2x, AndroidArchitecture.ARMv7));
+
+			options.Enabled = false;
+			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "", ScriptingImplementation.Mono2x, AndroidArchitecture.ARMv7));
+		}
+
+		[Test]
+		public void ShouldWarnAndroidArmv7_ShouldNotWarnWithoutNativeCrashReporting()
+		{
+			options.UseNativeCrashReporting = false;
+
+			Assert.IsFalse(BuildPostprocessors.ShouldWarnAndroidArmv7(options, "", ScriptingImplementation.Mono2x, AndroidArchitecture.ARMv7));
 		}
 
 		[TestCase(RuntimePlatform.WindowsEditor, Architecture.X64, SymbolUploadRelease.Windows)]

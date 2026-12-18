@@ -92,7 +92,9 @@ namespace BugSplatUnity.Editor
 #elif UNITY_ANDROID
 			if (target == BuildTarget.Android)
 			{
-				if (options.UseNativeCrashReporting && ShouldWarnAndroidArmv7(
+				if (ShouldWarnAndroidArmv7(
+					options,
+					PlayerBuildDefines.For(UnityEditor.Build.NamedBuildTarget.Android),
 					PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android),
 					PlayerSettings.Android.targetArchitectures))
 				{
@@ -277,8 +279,10 @@ namespace BugSplatUnity.Editor
 			"For native crash reports, set Scripting Backend to IL2CPP and Target Architectures to ARM64 in Player Settings > Other Settings.";
 
 		// Mono builds Android players for ARMv7 only; IL2CPP builds what Target Architectures lists.
-		internal static bool ShouldWarnAndroidArmv7(ScriptingImplementation backend, AndroidArchitecture architectures) =>
-			backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0;
+		// Not for a build with BugSplat turned off, which reports nothing on any architecture.
+		internal static bool ShouldWarnAndroidArmv7(BugSplatOptions options, string scriptingDefines, ScriptingImplementation backend, AndroidArchitecture architectures) =>
+			options.Enabled && options.UseNativeCrashReporting && !WebGLBuild.IsDisabled(scriptingDefines) &&
+			(backend != ScriptingImplementation.IL2CPP || (architectures & AndroidArchitecture.ARMv7) != 0);
 
 		private static string FindWindowsLineNumberMappings(string pathToBuiltProject, string overridePath)
 		{
