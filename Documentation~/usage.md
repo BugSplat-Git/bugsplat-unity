@@ -179,7 +179,7 @@ BugSplatBreadcrumbs.BeforeAdd = entry =>
 };
 ```
 
-Adding a breadcrumb or capturing a log message takes a few microseconds and allocates no memory unless `BeforeAdd` is set. The memory is about 200 KB, allocated once.
+Adding a breadcrumb or capturing a log message takes a few microseconds and allocates no memory unless `BeforeAdd` is set. The memory is about 790 KB, allocated once.
 
 ### Reports
 
