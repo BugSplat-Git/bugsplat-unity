@@ -195,9 +195,19 @@ namespace BugSplatUnity.Runtime.Native
 					// bugsplat-native has no call that stops hang detection alone. Once the game is
 					// quitting, a timer sends the heartbeat the main thread no longer can. Under
 					// IL2CPP the timer stops with the runtime, before Unity has finished, so a short
-					// timeout can still report a hang there.
+					// timeout can still report a hang there. The timer stops after a grace period, so
+					// a game that is stuck in its own quit code is still reported.
 					var interval = Math.Max(settings.HangDetectionTimeoutMs / 4, 1);
-					Application.quitting += () => quitHeartbeat = new System.Threading.Timer(_ => Heartbeat(), null, 0, interval);
+					var grace = Math.Max(10000, 4L * settings.HangDetectionTimeoutMs);
+					Application.quitting += () =>
+					{
+						var quitting = System.Diagnostics.Stopwatch.StartNew();
+						quitHeartbeat = new System.Threading.Timer(_ =>
+						{
+							if (quitting.ElapsedMilliseconds < grace) Heartbeat();
+							else quitHeartbeat.Dispose();
+						}, null, 0, interval);
+					};
 				}
 
 				Version = BugSplatNative.Utf8(BugSplatNative.bugsplat_version_string()) ?? string.Empty;
