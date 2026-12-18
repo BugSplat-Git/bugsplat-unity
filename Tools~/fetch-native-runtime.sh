@@ -32,6 +32,7 @@ install() {
     zip="${TMPDIR:-/tmp}/bugsplat-native-$VERSION-$name.zip"
     if [ -z "$BASE" ]; then
       # bugsplat-native is an internal repository: download with the signed-in gh CLI.
+      command -v gh >/dev/null 2>&1 || { echo "Install the GitHub CLI (https://cli.github.com/) and run gh auth login, or pass a local zip as the third argument." >&2; exit 1; }
       echo "Downloading bugsplat-native-$VERSION-$name.zip from BugSplat-Git/bugsplat-native release v$VERSION"
       gh release download "v$VERSION" -R BugSplat-Git/bugsplat-native -p "bugsplat-native-$VERSION-$name.zip" -O "$zip" --clobber
     else

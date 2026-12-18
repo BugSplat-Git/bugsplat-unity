@@ -35,6 +35,7 @@ function Install-Platform([string] $name) {
     $zip = Join-Path ([System.IO.Path]::GetTempPath()) "bugsplat-native-$Version-$name.zip"
     if (-not $ReleaseBase) {
       # bugsplat-native is an internal repository: download with the signed-in gh CLI.
+      if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "Install the GitHub CLI (https://cli.github.com/) and run gh auth login, or pass a local zip with -Archive." }
       Write-Host "Downloading bugsplat-native-$Version-$name.zip from BugSplat-Git/bugsplat-native release v$Version"
       gh release download "v$Version" -R BugSplat-Git/bugsplat-native -p "bugsplat-native-$Version-$name.zip" -O $zip --clobber
       if ($LASTEXITCODE -ne 0) { throw "gh release download failed for v$Version $name" }
