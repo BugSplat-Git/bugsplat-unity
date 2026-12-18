@@ -136,19 +136,15 @@ Two things are worth knowing about the timing. The runtime raises this event onl
 
 ## Breadcrumbs
 
-Breadcrumbs show what happened in the minutes before a crash. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
+> **Experimental:** the breadcrumbs API and file format may change in a later release. Breadcrumbs are off by default.
 
-Breadcrumbs are on by default. Add your own from any thread, before or after BugSplat initializes:
+Breadcrumbs are one timeline of what happened before the crash: events BugSplat records on its own, Unity's log warnings and errors (added with category `log`), and breadcrumbs your code adds. BugSplat keeps the most recent ones in memory and sends them with each report as one file, `breadcrumbs.bsb`. Nothing is uploaded unless a report is sent.
 
-```cs
-BugSplatBreadcrumbs.Add("Opened inventory");
-BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Info,
-    new Dictionary<string, string> { { "sku", "gems_100" } });
-```
+> **Privacy:** breadcrumbs can contain personal data. Unity log warnings and errors, from your code and from the packages you use, go with every report unless you turn off **Capture Log Messages**. `BugSplatBreadcrumbs.BeforeAdd`, shown below, can remove private text.
 
-Each breadcrumb has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. A breadcrumb added before BugSplat initializes is kept. When the same breadcrumb is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
+Check **Capture Breadcrumbs** on your `BugSplatOptions` asset to turn breadcrumbs on, or call `BugSplat.Initialize(o => o.CaptureBreadcrumbs = true)` if you [initialize BugSplat yourself](api.md#initialization). While they are off, nothing is captured or attached. A `BugSplat` constructed in code doesn't capture or attach breadcrumbs. Every client in the process shares the breadcrumbs, and the one from `BugSplat.Initialize` decides whether they are on and what is captured.
 
-BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
+With **Capture Breadcrumbs** on, BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOptions` asset:
 
 | Option | Breadcrumbs |
 | --- | --- |
@@ -158,22 +154,32 @@ BugSplat adds these breadcrumbs for you. Each has a checkbox on your `BugSplatOp
 | **Breadcrumbs For Screen Changes** | Resolution, full screen mode and orientation changes |
 | **Breadcrumbs For Slow Frames** | A frame longer than **Slow Frame Threshold Ms** (500 by default), at most one every 5 seconds |
 | **Breadcrumbs For Reachability** | Network reachability changes |
-| **Breadcrumbs For Reports** | Each error report BugSplat sends |
+| **Breadcrumbs For Reports** | Each C# exception report BugSplat sends: the exception's type, and its message too if your code sent it with `Post` |
 
-Unity log messages are kept separately, so they never push your breadcrumbs out. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. Turn off **Capture Breadcrumbs** to stop all of it.
+BugSplat also adds messages from Unity's log, from your code and from the packages you use, as breadcrumbs in category `log` with the message's level. **Capture Log Messages** turns them on and off, and **Minimum Log Level** sets the lowest level kept, `Warning` by default. With **Capture Log Messages** off, the other breadcrumbs are still kept.
 
-To change or drop a breadcrumb or log message before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. It sees both, and `IsLogLine` says which one it has. Return `false` to drop the entry; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread.:
+For steps your log doesn't contain, add your own breadcrumbs from any thread:
+
+```cs
+BugSplatBreadcrumbs.Add("Opened inventory");
+BugSplatBreadcrumbs.Add("Purchase started", "store", BugSplatBreadcrumbLevel.Info,
+    new Dictionary<string, string> { { "sku", "gems_100" } });
+```
+
+Each entry has a message, a category, a level (`Debug`, `Info`, `Warning`, `Error` or `Fatal`) and optional string data. `BugSplatBreadcrumbs.Add` does nothing while breadcrumbs are off, which includes the time before BugSplat initializes, so the calls can stay in your code. When the same entry is added several times in a row, it is stored once with a count and the time of the last one, so a message logged every frame does not push the others out.
+
+To change or drop a breadcrumb before it is stored, for example to remove private text, set `BugSplatBreadcrumbs.BeforeAdd`. Messages from Unity's log have `Category` `"log"`. Return `false` to drop the breadcrumb; a filter that throws drops it too. It runs on the thread that added the breadcrumb or logged the message, which for log messages can be any thread:
 
 ```cs
 BugSplatBreadcrumbs.BeforeAdd = entry =>
 {
-    if (entry.IsLogLine && entry.Message.Contains("password")) return false;
+    if (entry.Category == "log" && entry.Message.Contains("password")) return false;
     if (entry.Category == "store") entry.Data = null;
     return true;
 };
 ```
 
-Adding a breadcrumb or capturing a log message takes about a microsecond and allocates no memory unless `BeforeAdd` is set. The memory is about 200 KB, allocated once by the native crash reporter.
+BugSplat keeps the latest 256 breadcrumbs. Each one has an entry of 2,048 bytes, so the memory is about 512 KB, allocated once by the native crash reporter. A message too long for its entry is cut, and data that doesn't fit is left out. Adding a breadcrumb takes about a microsecond and allocates no memory unless `BeforeAdd` is set.
 
 ### Reports
 
@@ -192,9 +198,13 @@ The native crash reporter attaches breadcrumbs to every report itself. A package
 
 ## Replay
 
+> **Experimental:** replay's API and file format may change in a later release. Replay is off by default.
+
 Replay shows what was on screen in the seconds before a crash. While the game runs, BugSplat keeps the last 20 seconds as low frame rate screenshots in memory: one frame a second, scaled so the long edge is at most 640 pixels, saved as JPEG at quality 60. When a report is sent, the frames go with it as one file, `replay.bsr`. Nothing is uploaded unless a report is sent, and this is not a recording of the whole session.
 
-It is off by default. Check **Capture Replay** on your `BugSplatOptions` asset to turn it on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
+> **Privacy:** replay takes screenshots of everything on the screen, including personal data a player types or your game shows. Pause it on every screen that can show any, as shown below.
+
+Check **Capture Replay** on your `BugSplatOptions` asset to turn replay on, and change **Replay Interval Ms**, **Replay Frame Count** (up to 120), **Replay Slot Capacity KB** and **Replay Max Size** if the defaults don't suit your game. The frames take frame count times slot capacity of memory, about 1.9 MB with the defaults, allocated once at startup.
 
 Pause capture while a screen shows chat, account or payment details. Nothing is captured while paused, and the frames already captured are kept:
 

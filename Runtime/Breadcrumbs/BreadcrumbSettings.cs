@@ -7,7 +7,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
         internal const int DefaultSlowFrameThresholdMs = 500;
         internal const int MinSlowFrameThresholdMs = 50;
 
-        public bool Enabled { get; set; } = true;
+        public bool Enabled { get; set; }
         public bool SceneChanges { get; set; } = true;
         public bool Lifecycle { get; set; } = true;
         public bool LowMemory { get; set; } = true;

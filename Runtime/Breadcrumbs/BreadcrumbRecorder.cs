@@ -65,6 +65,10 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         internal void Detach()
         {
+            // Update and the focus and pause callbacks stop now too, not when Destroy runs at the end of the frame.
+            settings = null;
+            enabled = false;
+
             if (!subscribed)
             {
                 return;
@@ -86,7 +90,7 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
 
         private static void OnLogMessage(string message, string stackTrace, LogType type)
         {
-            BreadcrumbStore.AddLogLine(message, type);
+            BreadcrumbStore.AddLogMessage(message, type);
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)

@@ -1,4 +1,5 @@
 using System;
+using BugSplatUnity.Runtime.Breadcrumbs;
 using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Manager;
 using UnityEngine;
@@ -87,6 +88,9 @@ namespace BugSplatUnity
             }
 
             var bugSplat = CreateFromOptions(options);
+            // On or off: a client created earlier may have configured the shared store, and this one decides from now on.
+            bugSplat.breadcrumbSettings.Apply();
+
             runtime = BugSplatRuntime.Create(bugSplat, hostSettings);
             Instance = bugSplat;
             return bugSplat;
@@ -104,6 +108,7 @@ namespace BugSplatUnity
                 // Synchronously, so the next Initialize never overlaps a host whose Destroy is still
                 // pending at end of frame.
                 runtime.Detach();
+                BreadcrumbStore.Disable();
                 UnityEngine.Object.Destroy(runtime.gameObject);
             }
 
@@ -119,6 +124,7 @@ namespace BugSplatUnity
         {
             runtime = null;
             Instance = null;
+            BreadcrumbStore.Disable();
         }
 
         // BeforeSceneLoad is earlier than any Awake, which is what the native reporters need: on
