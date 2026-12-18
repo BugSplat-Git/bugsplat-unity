@@ -27,6 +27,8 @@ A phase generated before 5.0.0 contains your Client ID and Secret in plain text,
 
 ## Hang detection
 
+Set `HangDetectionTimeoutMs` on the options asset. The heartbeat BugSplat sends every frame feeds an in-process watchdog; when it stops for longer than the timeout, the SDK writes a hang report that uploads on the next launch. Full-memory dumps are not available on iOS; `DumpType` is ignored there with a logged warning.
+
 ## Testing on Device
 
 A debugger claims the Mach exception ports before bugsplat-native's handler does, so **a crash that happens under the Xcode debugger never reaches BugSplat**. Xcode's **Build And Run** leaves the debugger on, so a crash triggered that way produces no report and no explanation.
@@ -37,8 +39,6 @@ Two ways to test:
 - Or launch the app from the home screen instead of from Xcode.
 
 Either way the report uploads on the **next** launch, not at crash time, so relaunch the app after the crash.
-
-Set `HangDetectionTimeoutMs` on the options asset. The heartbeat BugSplat sends every frame feeds an in-process watchdog; when it stops for longer than the timeout, the SDK writes a hang report that uploads on the next launch. Full-memory dumps are not available on iOS; `DumpType` is ignored there with a logged warning.
 
 ## Symbols
 
