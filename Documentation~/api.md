@@ -69,7 +69,7 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | BreadcrumbsForReports | Add a breadcrumb for each C# exception report BugSplat sends, with the exception's type, and its message if your code sent it with `Post`. `true` by default |
 | CaptureLogMessages | Add Unity log messages at or above `MinimumLogLevel` as breadcrumbs in category `log`. `true` by default. They can contain personal data: turn this off to leave them out, or remove private text with `BugSplatBreadcrumbs.BeforeAdd` |
 | MinimumLogLevel | The lowest level of Unity log message kept. `Warning` by default |
-| CaptureReplay | Experimental. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. They show everything on the screen, including personal data. `false` by default. See [Replay](usage.md#replay) |
+| CaptureReplay | Experimental. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang, error and feedback reports. They show everything on the screen, including personal data. `false` by default. See [Replay](usage.md#replay) |
 | ReplayIntervalMs | Milliseconds between replay frames. `1000` by default, minimum `100` |
 | ReplayFrameCount | How many replay frames to keep. `20` by default, between `1` and `120` |
 | ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, then skipped. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
