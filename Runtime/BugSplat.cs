@@ -331,8 +331,8 @@ namespace BugSplatUnity
         public static string BreadcrumbsDirectoryOverride { get; set; }
 
         /// <summary>
-        /// Experimental. The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the most
-        /// recent breadcrumbs and log messages, in native memory that never moves and is never freed while the
+        /// Experimental. The start of the breadcrumbs buffer: one breadcrumbs.bsb blob holding the latest
+        /// breadcrumbs, in native memory that never moves and is never freed while the
         /// process runs. A crash handler can copy BreadcrumbsBufferSize bytes from here raw at any time; the format
         /// rejects an entry torn by a write in progress. IntPtr.Zero when breadcrumbs are off, the default; see
         /// CaptureBreadcrumbs on BugSplatOptions.
