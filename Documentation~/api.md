@@ -72,7 +72,7 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | CaptureReplay | Experimental. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. They show everything on the screen, including personal data. `false` by default. See [Replay](usage.md#replay) |
 | ReplayIntervalMs | Milliseconds between replay frames. `1000` by default, minimum `100` |
 | ReplayFrameCount | How many replay frames to keep. `20` by default, between `1` and `120` |
-| ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, then skipped. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
+| ReplaySlotCapacityKB | Room for one frame in KiB. `96` by default, between `4` and `1024`. A frame that doesn't fit is encoded again at lower quality, and skipped if it still doesn't fit. Frame count times slot capacity stays under 16 MiB, so fewer frames are kept when it wouldn't |
 | ReplayMaxSize | Longest edge of a replay frame in pixels. `640` by default |
 | SymbolUploadTimeoutMinutes | Minutes a post-build symbol upload may run before it is stopped and reported as failed. `30` by default; `0` waits indefinitely. See [Timeouts and Failures](symbol-upload.md#timeouts-and-failures) |
 | FailBuildOnSymbolUploadError | Fail the build when a post-build symbol upload fails or times out. `false` by default, so a failed upload is logged as an error and the build succeeds |
@@ -81,7 +81,7 @@ Use `Enabled` for a project-wide switch and `BUGSPLAT_DISABLED` for a per-build-
 | WindowsLineNumberMappingsPath | Where to find IL2CPP's `LineNumberMappings.json` for Windows builds, if BugSplat's search doesn't find it. A file or a folder; relative to the project folder. Empty by default. See [Windows Symbols](windows.md#windows-symbols) |
 | WindowsShowCrashDialog | Show the BugSplat crash dialog when a native crash occurs on Windows (default). When disabled, crash reports are sent silently |
 | WindowsHangDetectionTimeoutMs | Native hang detection timeout in milliseconds for Windows. 0 (default) disables hang detection |
-| UseNativeCrashReportingForMac | Use native crash reporting (bugsplat-apple) for macOS builds. On by default. Requires IL2CPP; a Mono player logs a warning and uses the .NET handler only |
+| UseNativeCrashReportingForMac | Use native crash reporting (bugsplat-apple) for macOS builds. Works with both Mono and IL2CPP. On by default. See [Mono players](macos.md#mono-players) |
 | UploadDebugSymbolsForMac | Upload dSYMs to BugSplat for macOS builds. `false` by default |
 | MacAutoSubmitCrashReport | Submit macOS crash reports without asking the user. `false` by default — the convention on desktop, and bugsplat-apple's own macOS default |
 | MacAutoSubmitFatalHangReport | Submit macOS fatal hang reports without asking the user. `true` by default. Needs `MacAutoSubmitCrashReport` off too before a dialog can appear |
@@ -134,20 +134,20 @@ bugsplat.AttachNativeLogFile("/path/to/support.log");
 bugsplat.DetachNativeLogFile("/path/to/support.log");
 ```
 
-Attaching is **additive and idempotent**. Every attached file is included in a native report, attaching one file never displaces another, and attaching the same file twice attaches it once. Paths are resolved to full paths before they are compared — and compared case-insensitively on Windows — so `"logs/support.log"` and `"C:\Game\Logs\Support.log"` are recognized as the file they name rather than as new attachments. `DetachNativeLogFile` removes one file and leaves the rest attached.
+Attaching is **additive and idempotent**. You can attach several files: attaching one never displaces another, and attaching the same file twice attaches it once. Windows and Xbox take at most 24 files, `Player.log` included. Paths are resolved to full paths before they are compared — and compared case-insensitively on Windows — so `"logs/support.log"` and `"C:\Game\Logs\Support.log"` are recognized as the file they name rather than as new attachments. `DetachNativeLogFile` removes one file and leaves the rest attached.
 
 Support by platform:
 
 | Platform | Native attachments |
 |---|---|
-| Windows | Multiple |
+| Windows, Xbox | Up to 24 |
 | macOS | Multiple |
 | iOS | Multiple |
 | Android | Multiple |
 
 On macOS and iOS a file attached with `AttachNativeLogFile`, including `Player.log`, is truncated to its last 10 MB; other files, such as `PersistentDataFileAttachmentPaths` and the replay, are attached whole.
 
-> **Register native attachments during initialization.** On macOS and iOS a crash report is uploaded at the *next* launch, and BugSplat asks for that report's attachments then, in a fresh process. A path registered part-way through a session is not remembered across the crash, so it never reaches the report. `PersistentDataFileAttachmentPaths` is applied on every launch and is unaffected by this. On Windows and Android the handler captures attachments at crash time, so `AttachNativeLogFile` takes effect whenever you call it.
+> **Register native attachments during initialization.** On macOS and iOS a crash report is uploaded at the *next* launch, and BugSplat asks for that report's attachments then, in a fresh process. A path registered part-way through a session is not remembered across the crash, so it never reaches the report. `PersistentDataFileAttachmentPaths` is applied on every launch and is unaffected by this. On Windows, and on Android 8 to 11, the files are read when the crash happens. On Android 12 and later they are read at the next launch, from paths saved when you attached them. On both platforms `AttachNativeLogFile` takes effect whenever you call it.
 
 `Player.log` ships with managed posts on every platform that writes one: Windows, macOS and Linux. Unity writes no `Player.log` on Android, iOS or WebGL.
 
