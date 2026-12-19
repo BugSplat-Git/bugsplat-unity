@@ -82,6 +82,56 @@ namespace BugSplatUnity.Runtime.Client
 		[Tooltip("Paths to files, relative to Application.persistentDataPath, to attach to managed reports, and to native crash reports where native crash reporting is enabled. Entries that are not relative are skipped with a warning.")]
 		public List<string> PersistentDataFileAttachmentPaths;
 
+		[Header("Replay (Experimental)")]
+		[Tooltip("Experimental: the API and file format may change. Keep the last few seconds of low frame rate screenshots in memory and attach them to crash, hang and error reports. Off by default. Nothing is uploaded unless a report is sent. The screenshots show everything on the screen, including personal data a player types or your game shows; call BugSplat.Instance.PauseReplay() while a screen shows any. Not available on WebGL, in batch mode, or on devices without asynchronous GPU readback.")]
+		public bool CaptureReplay;
+
+		[Tooltip("Milliseconds between replay frames. Defaults to 1000, one frame per second. Minimum 100.")]
+		public int ReplayIntervalMs = 1000;
+
+		[Tooltip("How many replay frames to keep. Defaults to 20. Between 1 and 120.")]
+		public int ReplayFrameCount = 20;
+
+		[Tooltip("Room for one replay frame in KiB. Defaults to 96. Between 4 and 1024. A frame that does not fit is encoded again at lower quality, and dropped if it still does not fit. Frame count times this stays under 16 MiB.")]
+		public int ReplaySlotCapacityKB = 96;
+
+		[Tooltip("Longest edge of a replay frame in pixels; larger screens are scaled down to fit. Defaults to 640.")]
+		public int ReplayMaxSize = 640;
+
+		[Header("Breadcrumbs (Experimental)")]
+		[Tooltip("Experimental: the API and file format may change. Keep one timeline of what happened before a crash in memory, the latest 256 breadcrumbs, and attach it to crash, hang, error and feedback reports: events BugSplat records on its own (the options below), Unity log warnings and errors (category log), and breadcrumbs you add with BugSplatBreadcrumbs.Add. Off by default; while it is off, nothing is kept and BugSplatBreadcrumbs.Add does nothing. Breadcrumbs, and log messages above all, can contain personal data; remove it with BugSplatBreadcrumbs.BeforeAdd. Independent of replay.")]
+		public bool CaptureBreadcrumbs;
+
+		[Tooltip("Add a breadcrumb when a scene is loaded or unloaded and when the active scene changes.")]
+		public bool BreadcrumbsForSceneChanges = true;
+
+		[Tooltip("Add a breadcrumb when the player gains or loses focus, is paused or resumed, and when it quits.")]
+		public bool BreadcrumbsForLifecycle = true;
+
+		[Tooltip("Add a breadcrumb when the operating system reports low memory.")]
+		public bool BreadcrumbsForLowMemory = true;
+
+		[Tooltip("Add a breadcrumb when the resolution, full screen mode or orientation changes.")]
+		public bool BreadcrumbsForScreenChanges = true;
+
+		[Tooltip("Add a breadcrumb when a frame takes longer than Slow Frame Threshold Ms, at most one every 5 seconds.")]
+		public bool BreadcrumbsForSlowFrames = true;
+
+		[Tooltip("How long a frame must take, in milliseconds, to count as slow. Defaults to 500. Minimum 50.")]
+		public int SlowFrameThresholdMs = 500;
+
+		[Tooltip("Add a breadcrumb when internet reachability changes.")]
+		public bool BreadcrumbsForReachability = true;
+
+		[Tooltip("Add a breadcrumb for each C# exception report BugSplat sends, so later reports show it. It has the exception's type, and its message too if your code sent it with Post.")]
+		public bool BreadcrumbsForReports = true;
+
+		[Tooltip("Add messages from Unity's log, from any thread, as breadcrumbs in category log, keeping their level. A message repeated back to back is kept once with a count. Log messages can contain personal data; turn this off to leave them out and keep the other breadcrumbs. Only applies when Capture Breadcrumbs is on.")]
+		public bool CaptureLogMessages = true;
+
+		[Tooltip("The least important log messages kept. Defaults to Warning, so Debug.LogWarning, Debug.LogError, Debug.LogException and failed asserts are kept and Debug.Log is not.")]
+		public BugSplatBreadcrumbLevel MinimumLogLevel = BugSplatBreadcrumbLevel.Warning;
+
 		[Header("Symbol Upload")]
 		[Tooltip("Minutes the post-build symbol upload may run before it is stopped and reported as failed. Defaults to 30, room for gigabytes of .pdb files on a slow uplink while still ending a stalled upload - a network outage, or security software holding the uploader - well inside a typical CI job limit. 0 waits indefinitely. Applies to every platform the editor uploads symbols for.")]
 		public int SymbolUploadTimeoutMinutes = 30;

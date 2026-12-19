@@ -37,6 +37,37 @@ static void RemoveLogFilePath(NSString *path) {
 	}
 }
 
+// Files attached whole, such as the replay and the app's persistent-data files. Only log files are
+// read from the end: a binary file cut at the front is unreadable.
+static NSMutableArray<NSString *> *WholeFilePaths() {
+	static NSMutableArray<NSString *> *paths = nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		paths = [[NSMutableArray alloc] init];
+	});
+	return paths;
+}
+
+static void AddWholeFilePath(NSString *path) {
+	if (path.length == 0) return;
+
+	NSMutableArray<NSString *> *paths = WholeFilePaths();
+	@synchronized (paths) {
+		if (![paths containsObject:path]) {
+			[paths addObject:path];
+		}
+	}
+}
+
+static void RemoveWholeFilePath(NSString *path) {
+	if (path.length == 0) return;
+
+	NSMutableArray<NSString *> *paths = WholeFilePaths();
+	@synchronized (paths) {
+		[paths removeObject:path];
+	}
+}
+
 static const unsigned long long kMaxLogAttachmentSizeBytes = 10ull * 1024ull * 1024ull;
 
 static NSData *ReadLogTail(NSString *path) {
@@ -88,6 +119,26 @@ static NSData *ReadLogTail(NSString *path) {
 			initWithFilename:[path lastPathComponent]
 			attachmentData:data
 			contentType:@"text/plain"];
+		[attachments addObject:attachment];
+#if !__has_feature(objc_arc)
+		[attachment release];
+#endif
+	}
+
+	NSMutableArray<NSString *> *trackedWhole = WholeFilePaths();
+	NSArray<NSString *> *wholePaths = nil;
+	@synchronized (trackedWhole) {
+		wholePaths = [NSArray arrayWithArray:trackedWhole];
+	}
+
+	for (NSString *path in wholePaths) {
+		NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+		if (!data || data.length == 0) continue;
+
+		BugSplatAttachment *attachment = [[BugSplatAttachment alloc]
+			initWithFilename:[path lastPathComponent]
+			attachmentData:data
+			contentType:@"application/octet-stream"];
 		[attachments addObject:attachment];
 #if !__has_feature(objc_arc)
 		[attachment release];
@@ -163,6 +214,10 @@ extern "C" {
 		[[BugSplat shared] setValue:createNSStringFrom(value) forAttribute:createNSStringFrom(key)];
 	}
 
+	void _removeNativeAttribute(const char* key) {
+		[[BugSplat shared] setValue:nil forAttribute:createNSStringFrom(key)];
+	}
+
 	void _setNativeUser(const char* user) {
 		[BugSplat shared].userName = createNSStringFrom(user);
 	}
@@ -186,6 +241,15 @@ extern "C" {
 
 	void _detachNativeLogFile(const char* path) {
 		RemoveLogFilePath(createNSStringFrom(path));
+	}
+
+	void _attachNativeFile(const char* path) {
+		AddWholeFilePath(createNSStringFrom(path));
+		[BugSplat shared].delegate = EnsureDelegate();
+	}
+
+	void _detachNativeFile(const char* path) {
+		RemoveWholeFilePath(createNSStringFrom(path));
 	}
 
     void _crashNative() {

@@ -173,7 +173,7 @@ Shipped in:
 - `Runtime/Plugins/Windows/Support~/{x86,x64,ARM64}/BugSplatWer.dll`
 
 Built from [BugSplat-Git/bugsplat-windows](https://github.com/BugSplat-Git/bugsplat-windows). The
-version resources report `9.5.0.0` (`BugSplatReporter.exe` reports `9.0.1.0`, and `BugSplatWer.dll` carries none), "BugSplat, LLC", "Copyright BugSplat. All rights reserved."
+version resources report `9.8.0.0` (`BugSplatReporter.exe` reports `9.0.1.0`, and `BugSplatWer.dll` carries none), "BugSplat, LLC", "Copyright BugSplat. All rights reserved."
 
 ---------
 
@@ -247,10 +247,15 @@ libraries, so the DLL carries no additional third-party code.
 
 ## Tools downloaded at build time (not redistributed)
 
-`Editor/PostBuild.cs` downloads the `symbol-upload` CLI from its GitHub release
-(`https://github.com/BugSplat-Git/symbol-upload/releases/download/<version>/...`, pinned with SHA-256
-checksums in `Editor/SymbolUploadRelease.cs`) when symbol upload is enabled. It is not vendored in this package and is therefore not covered by
-this file; it is licensed MIT
+`Editor/PostBuild.cs`, and the Xcode build phase it adds to iOS projects, download the BugSplat CLI
+from its GitHub release
+(`https://github.com/BugSplat-Git/bugsplat-cli/releases/download/<version>/bugsplat-cli-<target>.zip`
+or `.tar.gz`, pinned with SHA-256 checksums in `Editor/SymbolUploadRelease.cs`) when symbol upload is
+enabled, and run it from the project's `Temp` folder or the build machine's `$TMPDIR`. It is not
+vendored in this package and is therefore not covered by this file; it is licensed MIT, Copyright (c)
+2026 BugSplat ([BugSplat-Git/bugsplat-cli](https://github.com/BugSplat-Git/bugsplat-cli/blob/main/LICENSE)).
+Each release archive carries the same `LICENSE` beside the executable. Earlier versions of this package
+downloaded the `symbol-upload` CLI instead, also MIT
 ([BugSplat-Git/symbol-upload](https://github.com/BugSplat-Git/symbol-upload/blob/main/LICENSE)).
 
 ---------
@@ -308,7 +313,7 @@ They need a decision from the maintainers before this file can be considered com
    **Android** payload is the weak spot: the exact revisions of Crashpad, curl and BoringSSL compiled
    into the `.aar` are not knowable from here, and neither is the `.aar`'s own version. Only
    `libcurl/8.13.1-DEV` (from the binary's own version string) is pinned by in-tree evidence. The
-   Apple payload is pinned to bugsplat-apple 3.9.0, the Windows binaries report `9.5.0.0` in their
+   Apple payload is pinned to bugsplat-apple 3.9.0, the Windows binaries report `9.8.0.0` in their
    version resources, and `BugSplatDotNetStandard` reports `5.0.0.0` in `deps.json` — but those come
    from the binaries and the vendoring commit, not from a manifest. Recording source revisions at
    build time would make future audits mechanical instead of forensic.

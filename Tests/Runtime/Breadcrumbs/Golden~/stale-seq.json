@@ -1,0 +1,44 @@
+{
+  "valid": true,
+  "sdk": "unreal",
+  "sdkVersion": "1.11.0",
+  "sessionStartUs": 1796650000000000,
+  "sessionId": "000102030405060708090a0b0c0d0e0f",
+  "invalidSlots": 1,
+  "skippedLanes": 0,
+  "entries": [
+    {
+      "seq": 7,
+      "timeUs": 1796650007000000,
+      "lastTimeUs": 1796650007000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 7",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "seq": 8,
+      "timeUs": 1796650008000000,
+      "lastTimeUs": 1796650008000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 8",
+      "data": null,
+      "truncated": false
+    },
+    {
+      "seq": 9,
+      "timeUs": 1796650009000000,
+      "lastTimeUs": 1796650009000000,
+      "repeat": 1,
+      "level": "info",
+      "category": "default",
+      "message": "Checkpoint 9",
+      "data": null,
+      "truncated": false
+    }
+  ]
+}

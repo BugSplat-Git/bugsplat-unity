@@ -1,0 +1,6 @@
+{
+  "description": "N=20, C=4 KiB, 5 frames, but interval_ms changed after the header CRC was computed: not a replay.",
+  "valid": false,
+  "frames": [],
+  "invalidSlots": 0
+}

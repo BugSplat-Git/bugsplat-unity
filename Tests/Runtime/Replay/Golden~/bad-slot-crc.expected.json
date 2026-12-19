@@ -1,0 +1,84 @@
+{
+  "description": "N=20, C=4 KiB, 9 frames; one payload byte in slot 4 flipped so its CRC fails.",
+  "valid": true,
+  "header": {
+    "slotCount": 20,
+    "slotCapacity": 4096,
+    "intervalMs": 1000,
+    "maxWidth": 640,
+    "maxHeight": 360,
+    "sdk": "unity",
+    "sdkVersion": "1.2.3",
+    "contentType": 1,
+    "sessionStartMicros": 1796688000000000,
+    "dataOffset": 4096,
+    "totalSize": 86016
+  },
+  "frames": [
+    {
+      "seq": 2,
+      "slot": 0,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688001000250
+    },
+    {
+      "seq": 4,
+      "slot": 1,
+      "length": 255,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688002000250
+    },
+    {
+      "seq": 6,
+      "slot": 2,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688003000250
+    },
+    {
+      "seq": 8,
+      "slot": 3,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688004000250
+    },
+    {
+      "seq": 12,
+      "slot": 5,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688006000250
+    },
+    {
+      "seq": 14,
+      "slot": 6,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688007000250
+    },
+    {
+      "seq": 16,
+      "slot": 7,
+      "length": 255,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688008000250
+    },
+    {
+      "seq": 18,
+      "slot": 8,
+      "length": 257,
+      "width": 16,
+      "height": 16,
+      "captureTimeMicros": 1796688009000250
+    }
+  ],
+  "invalidSlots": 1
+}

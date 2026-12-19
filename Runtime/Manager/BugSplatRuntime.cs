@@ -1,5 +1,7 @@
 using System;
 using System.Threading;
+using BugSplatUnity.Runtime.Breadcrumbs;
+using BugSplatUnity.Runtime.Replay;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -38,6 +40,7 @@ namespace BugSplatUnity.Runtime.Manager
 
 		private BugSplat bugSplat;
 		private BackgroundLogMessageQueue backgroundLogMessages;
+		private BreadcrumbRecorder breadcrumbRecorder;
 
 		internal BugSplat BugSplat => bugSplat;
 
@@ -58,6 +61,16 @@ namespace BugSplatUnity.Runtime.Manager
 		private void Attach(BugSplat bugSplat, Settings settings)
 		{
 			this.bugSplat = bugSplat;
+
+			if (bugSplat.replay != null && Application.isPlaying)
+			{
+				ReplayRecorder.Attach(gameObject, bugSplat.replay);
+			}
+
+			if (bugSplat.breadcrumbSettings.Enabled && Application.isPlaying)
+			{
+				breadcrumbRecorder = BreadcrumbRecorder.Attach(gameObject, bugSplat.breadcrumbSettings);
+			}
 
 			if (!settings.RegisterLogMessageReceived)
 			{
@@ -94,6 +107,10 @@ namespace BugSplatUnity.Runtime.Manager
 			Application.logMessageReceived -= LogMessageReceivedHandler;
 			Application.logMessageReceivedThreaded -= LogMessageReceivedThreadedHandler;
 			TaskScheduler.UnobservedTaskException -= UnobservedTaskExceptionHandler;
+			if (breadcrumbRecorder != null)
+			{
+				breadcrumbRecorder.Detach();
+			}
 		}
 
 		private void OnDestroy()

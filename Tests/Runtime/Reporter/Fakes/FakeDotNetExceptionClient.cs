@@ -13,6 +13,8 @@ namespace BugSplatUnity.RuntimeTests.Reporter.Fakes
     {
         public List<FakeExceptionClientPostCall> Calls { get; } = new List<FakeExceptionClientPostCall>();
 
+        public Action<IReportPostOptions> OnPost { get; set; }
+
         private readonly HttpResponseMessage _result;
 
         public FakeDotNetExceptionClient(HttpResponseMessage result)
@@ -22,6 +24,7 @@ namespace BugSplatUnity.RuntimeTests.Reporter.Fakes
 
         public Task<HttpResponseMessage> Post(string stackTrace, IReportPostOptions options = null)
         {
+            OnPost?.Invoke(options);
             Calls.Add(
                 new FakeExceptionClientPostCall()
                 {
