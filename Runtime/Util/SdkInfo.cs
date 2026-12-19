@@ -5,6 +5,6 @@ namespace BugSplatUnity.Runtime.Util
         internal const string Name = "unity";
 
         // Kept equal to package.json's version by a test.
-        internal const string Version = "5.3.0";
+        internal const string Version = "5.4.0";
     }
 }

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-19
+
 ### Changed
 
 - **Native crash and hang reports on Windows and Xbox take breadcrumbs and replay (both experimental) from memory.** BugSplat passes each breadcrumb and frame to `BugSplat.dll`, which keeps its own copy and attaches it to the report. 5.3.0 kept `breadcrumbs.bsb` and `replay.bsr` files on disk for this; nothing is written now, and files that 5.3.0 left behind are deleted at startup. The two no longer count toward the native reporter's 24 attachments. The second copy takes about 2.4 MB with the default settings when both features are on. macOS, iOS, Android and WebGL are unchanged.
