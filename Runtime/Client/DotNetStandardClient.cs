@@ -1,6 +1,9 @@
 ﻿using BugSplatDotNetStandard;
+using BugSplatUnity.Runtime.Util;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -53,6 +56,7 @@ namespace BugSplatUnity.Runtime.Client
 
             exceptionPostOptions.Attachments.AddRange(options.AdditionalAttachments);
             exceptionPostOptions.FormDataParams.AddRange(options.AdditionalFormDataParams);
+            AddEnvironment(exceptionPostOptions.FormDataParams);
             exceptionPostOptions.Description = options.Description;
             exceptionPostOptions.Email = options.Email;
             exceptionPostOptions.Key = options.Key;
@@ -60,6 +64,14 @@ namespace BugSplatUnity.Runtime.Client
             exceptionPostOptions.User = options.User;
             exceptionPostOptions.ExceptionType = (BugSplatDotNetStandard.BugSplat.ExceptionTypeId)options.CrashTypeId;
             return exceptionPostOptions;
+        }
+
+        internal static void AddEnvironment(List<IFormDataParam> formDataParams)
+        {
+            if (ReportEnvironment.Current != null && formDataParams.All(param => param.Name != "environment"))
+            {
+                formDataParams.Add(new FormDataParam { Name = "environment", Content = new StringContent(ReportEnvironment.Current) });
+            }
         }
 
         private MinidumpPostOptions CreateMinidumpPostOptions(IReportPostOptions options)
@@ -84,8 +96,7 @@ namespace BugSplatUnity.Runtime.Client
 
         public Task<HttpResponseMessage> PostFeedback(string title, string description, IReportPostOptions options = null)
         {
-            var feedbackOptions = options != null ? CreateFeedbackPostOptions(options) : null;
-            return _bugsplat.PostFeedback(title, description, feedbackOptions);
+            return _bugsplat.PostFeedback(title, description, CreateFeedbackPostOptions(options ?? new ReportPostOptions()));
         }
 
         private FeedbackPostOptions CreateFeedbackPostOptions(IReportPostOptions options)
@@ -99,6 +110,7 @@ namespace BugSplatUnity.Runtime.Client
 
             feedbackPostOptions.Attachments.AddRange(options.AdditionalAttachments);
             feedbackPostOptions.FormDataParams.AddRange(options.AdditionalFormDataParams);
+            AddEnvironment(feedbackPostOptions.FormDataParams);
             feedbackPostOptions.Description = options.Description;
             feedbackPostOptions.Email = options.Email;
             feedbackPostOptions.Key = options.Key;
