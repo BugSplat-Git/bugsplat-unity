@@ -474,6 +474,7 @@ namespace BugSplatUnity
             // Resolved once here so AttachNativeLogFile and DetachNativeLogFile never touch the Unity API,
             // which is main-thread only.
             consoleLogPath = NormalizeNativeAttachmentPath(Application.consoleLogPath);
+            ReportEnvironment.Capture();
 
             // Seeded before the native reporter starts. On Apple the reporter gathers a pending report's
             // attachments synchronously inside start, once, and persists them with the report, so a path

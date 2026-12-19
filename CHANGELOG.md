@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **C# exception and feedback reports now fill in BugSplat's Environment field** with the OS version and architecture, such as `Windows 11 10.0.26200 x64` or `macOS 27.2.1 arm64`. WebGL reports name the browser and OS. To send your own value on platforms other than WebGL, add an `environment` entry to `AdditionalFormDataParams`. An attribute you name `environment` is stored separately and doesn't change.
+
 ### Changed
 
 - **bugsplat-apple updated to 4.1.0** (from 3.9.0). Native crash and hang reports from iOS and macOS players now fill in BugSplat's Environment field with the OS version and architecture, such as `iOS 27.3 (24D50) arm64` ([bugsplat-apple#96](https://github.com/BugSplat-Git/bugsplat-apple/pull/96)). The value is saved at the time of the crash, so an OS update before the report uploads doesn't change it. bugsplat-apple 4.0.0 renamed a User Feedback parameter that this package doesn't use, so the C# API is unchanged.

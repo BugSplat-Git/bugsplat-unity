@@ -57,7 +57,8 @@ namespace BugSplatUnity.Runtime.Client
                 { "user", options.User },
                 { "callstack", exception },
                 { "crashTypeId", $"{options.CrashTypeId}" },
-                { "attributes", AttributesJson.Serialize(options.AdditionalAttributes) }
+                { "attributes", AttributesJson.Serialize(options.AdditionalAttributes) },
+                { "environment", ReportEnvironment.Current ?? string.Empty }
             };
 
             var request = UnityWebClient.Post(url, formData, Bsb1.FileName, BreadcrumbsSnapshot?.Invoke());
