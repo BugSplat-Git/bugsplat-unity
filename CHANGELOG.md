@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **bugsplat-apple updated to 4.1.0** (from 3.9.0). Native crash and hang reports from iOS and macOS players now fill in BugSplat's Environment field with the OS version and architecture, such as `iOS 27.3 (24D50) arm64` ([bugsplat-apple#96](https://github.com/BugSplat-Git/bugsplat-apple/pull/96)). The value is saved at the time of the crash, so an OS update before the report uploads doesn't change it. bugsplat-apple 4.0.0 renamed a User Feedback parameter that this package doesn't use, so the C# API is unchanged.
+- **bugsplat-android updated to 1.7.0** (from 1.5.1). Native crash and ANR reports from Android players now fill in BugSplat's Environment field with the Android version, build and ABI, such as `Android 13 (TE1A.220922.031) arm64-v8a` ([bugsplat-android#36](https://github.com/BugSplat-Git/bugsplat-android/pull/36), [bugsplat-android#38](https://github.com/BugSplat-Git/bugsplat-android/pull/38)). If you set an attribute named `environment`, native crashes on Android 8–11 report your value in that field instead; give the attribute another name to keep both. bugsplat-android 1.6.0 renamed a feedback parameter that this package doesn't use, so the C# API is unchanged.
 
 ## [5.3.0] - 2026-12-18
 
