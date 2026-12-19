@@ -24,9 +24,11 @@ namespace BugSplatUnity.RuntimeTests.Util
             Assert.AreEqual(expected, ReportEnvironment.Describe(operatingSystem, architecture));
         }
 
-        [TestCase("Chrome 142.0.0.0", "Mac OS X 10.15.7", "Chrome 142 macOS 10.15.7")]
-        [TestCase("Firefox 130", "Windows 10", "Firefox 130 Windows 10")]
-        [TestCase("", "Windows 10", "Windows 10")]
+        [TestCase("Chrome 158.0.0.0", "MacOS 10.15.7", "Chrome 158 macOS")]
+        [TestCase("Safari 26.1", "iPhoneOS 18.6", "Safari 26 iOS")]
+        [TestCase("Chrome 158.0.0.0", "Unknown OS Unknown OS Version", "Chrome 158")]
+        [TestCase("Firefox 130", "Windows 10", "Firefox 130 Windows")]
+        [TestCase("", "Windows 10", "Windows")]
         [TestCase(null, null, null)]
         public void DescribeBrowser_NamesTheBrowserAndOs(string browser, string operatingSystem, string expected)
         {

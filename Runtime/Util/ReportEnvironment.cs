@@ -34,7 +34,10 @@ namespace BugSplatUnity.Runtime.Util
         {
             // "Chrome 142.0.0.0" to "Chrome 142"
             var name = Regex.Match(browser ?? string.Empty, @"^\s*(\D+ \d+)").Groups[1].Value;
-            var environment = $"{name} {NormalizeOperatingSystem(operatingSystem)}".Trim();
+            // No OS version: browsers report a frozen one, such as macOS 10.15.7 and Windows 10
+            var os = Regex.Match(operatingSystem ?? string.Empty, @"^\D*").Value.Trim();
+            os = os.StartsWith("Unknown OS") ? string.Empty : os.Replace("MacOS", "macOS").Replace("iPhoneOS", "iOS");
+            var environment = $"{name} {os}".Trim();
             return environment.Length == 0 ? null : environment;
         }
 
