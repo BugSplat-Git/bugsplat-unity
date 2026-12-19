@@ -6,7 +6,7 @@
 	<dict>
 		<key>Headers/BugSplat.h</key>
 		<data>
-		gFKZltHd0K2NV9Bscv8lLge3Zp4=
+		NcXZ9SqP08qSk7bdxt2t6X4nvSM=
 		</data>
 		<key>Headers/BugSplatAttachment.h</key>
 		<data>
@@ -22,7 +22,7 @@
 		</data>
 		<key>Headers/BugSplatFeedbackResult.h</key>
 		<data>
-		3BS/TaLtfq93yHm8JiW5YJrSK60=
+		yyR9FViw0aFJoT6VcIC6cEWRUpQ=
 		</data>
 		<key>Headers/BugSplatReportResult.h</key>
 		<data>
@@ -30,7 +30,7 @@
 		</data>
 		<key>Info.plist</key>
 		<data>
-		BnkSd/r63Kv4Xx83VCwFBEZ140k=
+		iYWVhgapsH6Cz2W9cfq97SYqZZI=
 		</data>
 		<key>Modules/module.modulemap</key>
 		<data>
@@ -47,7 +47,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			zMQj/6utigGnpdygnNfDv9WoOP5mkSPxPEsEOI0r0mg=
+			6RbRadJ9hHv25wSeBQ3FTVDutF5JjyIP1mo8jTf6JJg=
 			</data>
 		</dict>
 		<key>Headers/BugSplatAttachment.h</key>
@@ -75,7 +75,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			h6HH04kCnlvLfHl4czB+lzFf2KoRfyfjAOxciJQNGCY=
+			TKheMNPlmxeYMbUw4wO/j8xOBnHZUqGAB1T8aDL/e24=
 			</data>
 		</dict>
 		<key>Headers/BugSplatReportResult.h</key>
