@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-19
+
 ### Added
 
 - **C# exception and feedback reports now fill in BugSplat's Environment field** with the OS version and architecture, such as `Windows 11 10.0.26200 x64` or `macOS 27.2.1 arm64`. WebGL reports name the browser and OS. To send your own value on platforms other than WebGL, add an `environment` entry to `AdditionalFormDataParams`. An attribute you name `environment` is stored separately and doesn't change.
@@ -247,6 +249,7 @@ Upgrading from 4.x? See [Migrating from 4.x](Documentation~/migrating-from-4x.md
 
 Releases before 4.0.0 predate this changelog. See the [GitHub releases page](https://github.com/BugSplat-Git/bugsplat-unity/releases) for their notes.
 
+[5.4.0]: https://github.com/BugSplat-Git/bugsplat-unity/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/BugSplat-Git/bugsplat-unity/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/BugSplat-Git/bugsplat-unity/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/BugSplat-Git/bugsplat-unity/compare/v5.0.1...v5.1.0
