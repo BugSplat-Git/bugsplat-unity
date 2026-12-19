@@ -5,6 +5,12 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **bugsplat-apple updated to 4.1.0** (from 3.9.0). Native crash and hang reports from iOS and macOS players now fill in BugSplat's Environment field with the OS version and architecture, such as `iOS 27.3 (24D50) arm64` ([bugsplat-apple#96](https://github.com/BugSplat-Git/bugsplat-apple/pull/96)). The value is saved at the time of the crash, so an OS update before the report uploads doesn't change it. bugsplat-apple 4.0.0 renamed a User Feedback parameter that this package doesn't use, so the C# API is unchanged.
+
 ## [5.3.0] - 2026-12-18
 
 ### Added

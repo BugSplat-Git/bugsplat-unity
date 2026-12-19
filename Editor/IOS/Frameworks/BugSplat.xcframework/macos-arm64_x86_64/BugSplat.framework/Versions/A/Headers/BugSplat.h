@@ -313,7 +313,9 @@ NS_ASSUME_NONNULL_BEGIN
  * The feedback is packaged as a JSON file and uploaded via the standard
  * presigned URL flow.
  *
- * @param title The feedback title (required).
+ * @param group The category to file the feedback under (required), such as "Bug", "Friction",
+ *              "Configuration", "Idea" or "UX (Menus)". Put the specifics of one report in
+ *              the description.
  * @param description Optional description providing additional detail.
  * @param userName Optional user name. Falls back to the `userName` property if nil.
  * @param userEmail Optional user email. Falls back to the `userEmail` property if nil.
@@ -326,14 +328,14 @@ NS_ASSUME_NONNULL_BEGIN
  *       of the submitted feedback, use
  *       `-postFeedback:description:userName:userEmail:appKey:attributes:attachments:completion:`.
  */
-- (void)postFeedback:(NSString *)title
+- (void)postFeedback:(NSString *)group
          description:(nullable NSString *)description
             userName:(nullable NSString *)userName
            userEmail:(nullable NSString *)userEmail
               appKey:(nullable NSString *)appKey
          attachments:(nullable NSArray<BugSplatAttachment *> *)attachments
           completion:(nullable void (^)(NSError * _Nullable error))completion
-    NS_SWIFT_NAME(postFeedback(title:description:userName:userEmail:appKey:attachments:completion:));
+    NS_SWIFT_NAME(postFeedback(group:description:userName:userEmail:appKey:attachments:completion:));
 
 /**
  * Submits user feedback (non-crash) to BugSplat, with custom attributes, and reports
@@ -347,7 +349,9 @@ NS_ASSUME_NONNULL_BEGIN
  *  - on success the completion handler receives a `BugSplatFeedbackResult` containing
  *    the report id (`crashId`) and `infoUrl` of the submitted feedback.
  *
- * @param title The feedback title (required).
+ * @param group The category to file the feedback under (required), such as "Bug", "Friction",
+ *              "Configuration", "Idea" or "UX (Menus)". Put the specifics of one report in
+ *              the description.
  * @param description Optional description providing additional detail.
  * @param userName Optional user name. Falls back to the `userName` property if nil.
  * @param userEmail Optional user email. Falls back to the `userEmail` property if nil.
@@ -359,7 +363,7 @@ NS_ASSUME_NONNULL_BEGIN
  *                   On success, `result` is non-nil and `error` is nil.
  *                   On failure, `result` is nil and `error` is set.
  */
-- (void)postFeedback:(NSString *)title
+- (void)postFeedback:(NSString *)group
          description:(nullable NSString *)description
             userName:(nullable NSString *)userName
            userEmail:(nullable NSString *)userEmail
@@ -367,7 +371,7 @@ NS_ASSUME_NONNULL_BEGIN
           attributes:(nullable NSDictionary<NSString *, NSString *> *)attributes
          attachments:(nullable NSArray<BugSplatAttachment *> *)attachments
           completion:(nullable void (^)(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error))completion
-    NS_SWIFT_NAME(postFeedback(title:description:userName:userEmail:appKey:attributes:attachments:completion:));
+    NS_SWIFT_NAME(postFeedback(group:description:userName:userEmail:appKey:attributes:attachments:completion:));
 
 #pragma mark - Non-Fatal Error Reporting
 
