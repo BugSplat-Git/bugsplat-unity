@@ -11,6 +11,12 @@ namespace BugSplatUnity.Runtime.Replay
         void FrameWritten(IntPtr blob, int slotOffset, int slotBytes, int entryOffset);
     }
 
+    // A sink whose data the native reporter takes from memory. Detach stops the reporter attaching it.
+    internal interface INativeMemorySink : IReplaySink
+    {
+        void Detach();
+    }
+
     internal sealed class ReplayRing
     {
         private readonly object gate = new object();

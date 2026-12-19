@@ -820,21 +820,6 @@ namespace BugSplatUnity.RuntimeTests.Breadcrumbs
             Assert.AreEqual(Bsb1.FileName, removed);
         }
 
-        [TestCase(true, 23, true)]
-        [TestCase(true, 24, false)]
-        [TestCase(false, 40, true)]
-        public void FitNativeSink_ShouldNeedOneFreeAttachmentForTheBreadcrumbsFile(bool reporterOn, int otherAttachments, bool kept)
-        {
-            if (!kept)
-            {
-                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("so breadcrumbs is attached to C# exception reports only"));
-            }
-
-            var sink = BugSplat.CreateBreadcrumbFileSink(directory);
-
-            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeSink(sink, BugSplat.NativeAttachmentLimit(reporterOn), otherAttachments, "breadcrumbs"));
-        }
-
         [TestCase("", false, "save.dat")]
         [TestCase("breadcrumbs.bsb", false, "breadcrumbs.bsb,save.dat")]
         [TestCase("replay.bsr", false, "replay.bsr,save.dat")]

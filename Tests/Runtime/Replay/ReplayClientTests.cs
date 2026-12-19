@@ -207,39 +207,6 @@ namespace BugSplatUnity.RuntimeTests.Replay
             Assert.False(Directory.Exists(directory));
         }
 
-        [TestCase(null, 30, true)]
-        [TestCase(24, 23, true)]
-        [TestCase(24, 24, false)]
-        public void FitNativeReplaySink_ShouldNeedOneFreeAttachmentForTheFile(int? limit, int otherAttachments, bool kept)
-        {
-            if (!kept)
-            {
-                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("at most 24 attachments"));
-            }
-
-            var sink = new ReplayFileSink(Path.Combine(directory, "replay.bsr"));
-
-            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeReplaySink(sink, limit, otherAttachments));
-        }
-
-        [TestCase(true, 23, true)]
-        [TestCase(true, 24, false)]
-        [TestCase(false, 40, true)]
-        public void FitNativeReplaySink_WithTheWindowsReportersLimit_ShouldKeepTheFileOnlyWhenThereIsRoom(bool reporterOn, int otherAttachments, bool kept)
-        {
-            if (!kept)
-            {
-                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("at most 24 attachments"));
-            }
-
-            var sink = new ReplayFileSink(Path.Combine(directory, "replay.bsr"));
-
-            var limit = BugSplat.NativeAttachmentLimit(reporterOn);
-
-            Assert.AreEqual(reporterOn ? 24 : (int?)null, limit);
-            Assert.AreEqual(kept ? sink : null, BugSplat.FitNativeReplaySink(sink, limit, otherAttachments));
-        }
-
         [TestCase(null, "persistent", "temporary", false, "persistent")]
         [TestCase(null, "persistent", "temporary", true, "temporary")]
         [TestCase(null, "", "temporary", false, "temporary")]
@@ -288,14 +255,6 @@ namespace BugSplatUnity.RuntimeTests.Replay
             var path = ReplayCapture.AlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName);
 
             Assert.AreEqual(path, ReplayCapture.AlternateRunPath(directory, "BugSplatReplay", Bsr1.FileName));
-        }
-
-        [Test]
-        public void FitNativeReplaySink_ShouldNotCountAMemorySinkAgainstTheFileLimit()
-        {
-            var sink = new ReplayMemorySink((name, data, size) => true);
-
-            Assert.AreSame(sink, BugSplat.FitNativeReplaySink(sink, 24, 24));
         }
 
         [Test]

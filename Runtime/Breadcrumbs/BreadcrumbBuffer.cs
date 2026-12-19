@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
+using BugSplatUnity.Runtime.Client;
 using BugSplatUnity.Runtime.Replay;
 
 namespace BugSplatUnity.Runtime.Breadcrumbs
@@ -203,6 +205,11 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
                         ? BreadcrumbWrite.Full
                         : Commit(lane, timeUs, used, whole);
 
+                if (result != BreadcrumbWrite.Full && sink is WindowsBreadcrumbSink windows)
+                {
+                    AddTo(windows, level, category, message, dataLength > 0 ? Encoding.UTF8.GetString(slot, dataStart, dataLength) : null);
+                }
+
                 error = Interlocked.Exchange(ref sinkError, null);
             }
 
@@ -302,6 +309,19 @@ namespace BugSplatUnity.Runtime.Breadcrumbs
             try
             {
                 target.FrameWritten(Pointer, slotOffset + 4, bodyBytes, slotOffset);
+            }
+            catch (Exception ex)
+            {
+                sink = null;
+                sinkError = ex;
+            }
+        }
+
+        private void AddTo(WindowsBreadcrumbSink target, byte level, string category, string message, string dataJson)
+        {
+            try
+            {
+                target.Add(level, category, message, dataJson);
             }
             catch (Exception ex)
             {
