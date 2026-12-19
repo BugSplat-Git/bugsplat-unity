@@ -4,7 +4,7 @@ namespace BugSplatUnity.Runtime.Replay
 {
     internal delegate bool AddMemoryAttachment(string fileName, IntPtr data, int size);
 
-    internal sealed class ReplayMemorySink : IReplaySink
+    internal sealed class ReplayMemorySink : INativeMemorySink
     {
         private readonly AddMemoryAttachment addMemoryAttachment;
         private readonly string fileName;
