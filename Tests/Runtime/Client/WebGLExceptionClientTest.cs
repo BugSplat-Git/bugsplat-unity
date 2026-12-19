@@ -1,4 +1,5 @@
 using BugSplatUnity.Runtime.Client;
+using BugSplatUnity.Runtime.Util;
 using BugSplatUnity.RuntimeTests.Client.Fakes;
 using NUnit.Framework;
 using System;
@@ -101,6 +102,23 @@ namespace BugSplatUnity.RuntimeTests.Client
             yield return sut.Post(new Exception("BugSplat"), options);
 
             Assert.AreEqual(@"{""level"":""3"",""path"":""C:\\Games\\\""My Game\""\n""}", fakeUnityWebClient.FormData["attributes"]);
+        }
+
+        [UnityTest]
+        public IEnumerator Post_ShouldPostCapturedEnvironmentApartFromTheAttribute()
+        {
+            ReportEnvironment.Capture();
+            var fakeUnityWebClient = new FakeUnityWebClient(new FakeUnityWebRequest());
+            var options = new FakeExceptionPostOptions();
+            options.AdditionalAttributes.Add("environment", "staging");
+
+            var sut = new WebGLExceptionClient("database", "application", "version");
+            sut.UnityWebClient = fakeUnityWebClient;
+            yield return sut.Post("BugSplat!", options);
+
+            Assert.IsNotEmpty(ReportEnvironment.Current);
+            Assert.AreEqual(ReportEnvironment.Current, fakeUnityWebClient.FormData["environment"]);
+            Assert.AreEqual(@"{""environment"":""staging""}", fakeUnityWebClient.FormData["attributes"]);
         }
     }
 }
