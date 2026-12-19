@@ -5,6 +5,13 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking for callers that name the argument:** the first parameter of `BugSplat.PostFeedback` was renamed from `title` to `group`. The group is the category a User Feedback report is filed under, such as `Bug`, `Friction`, `Configuration`, or `Idea`; the specifics of one report go in `description`. Change `PostFeedback(title: ...)` to `PostFeedback(group: ...)`. Calls that pass it by position compile as before, and what is sent to BugSplat is unchanged.
+- The first field of the `my-unity-crasher` sample's feedback dialog is labeled **Group** (it was **Title**), and its placeholder shows example groups.
+
 ## [5.3.0] - 2026-12-18
 
 ### Added

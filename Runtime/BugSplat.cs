@@ -1419,11 +1419,11 @@ namespace BugSplatUnity
         /// <summary>
         /// Post user feedback to BugSplat
         /// </summary>
-        /// <param name="title">The feedback title, used as the stack key for grouping</param>
-        /// <param name="description">Additional feedback context</param>
+        /// <param name="group">The category the feedback is filed under, such as "Bug", "Friction", "Configuration" or "Idea"</param>
+        /// <param name="description">The specifics of this report</param>
         /// <param name="options">Optional parameters that will override the defaults if provided</param>
         /// <param name="callback">Optional callback invoked with the result</param>
-        public IEnumerator PostFeedback(string title, string description = "", IReportPostOptions options = null, Action<HttpResponseMessage> callback = null)
+        public IEnumerator PostFeedback(string group, string description = "", IReportPostOptions options = null, Action<HttpResponseMessage> callback = null)
         {
             if (feedbackClient == null)
             {
@@ -1432,9 +1432,9 @@ namespace BugSplatUnity
                 yield break;
             }
 
-            if (string.IsNullOrWhiteSpace(title))
+            if (string.IsNullOrWhiteSpace(group))
             {
-                Debug.LogError("BugSplat error: PostFeedback title must not be null, empty, or whitespace");
+                Debug.LogError("BugSplat error: PostFeedback group must not be null, empty, or whitespace");
                 callback?.Invoke(null);
                 yield break;
             }
@@ -1451,7 +1451,7 @@ namespace BugSplatUnity
                         DotNetStandardExceptionReporter.AddBlobAttachment(breadcrumbs, directory, Bsb1.FileName, postOptions);
                     }
 
-                    return await feedbackClient.PostFeedback(title, description, postOptions);
+                    return await feedbackClient.PostFeedback(group, description, postOptions);
                 }
                 finally
                 {

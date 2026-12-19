@@ -24,13 +24,13 @@ namespace BugSplatUnity.RuntimeTests.Reporter.Fakes
             _result = result;
         }
 
-        public Task<HttpResponseMessage> PostFeedback(string title, string description, IReportPostOptions options = null)
+        public Task<HttpResponseMessage> PostFeedback(string group, string description, IReportPostOptions options = null)
         {
             OnPost?.Invoke(options);
             Calls.Add(
                 new FakeFeedbackClientPostCall()
                 {
-                    Title = title,
+                    Group = group,
                     Description = description,
                     Options = options
                 }
@@ -41,7 +41,7 @@ namespace BugSplatUnity.RuntimeTests.Reporter.Fakes
 
     public class FakeFeedbackClientPostCall
     {
-        public string Title { get; set; }
+        public string Group { get; set; }
         public string Description { get; set; }
         public IReportPostOptions Options { get; set; }
     }
